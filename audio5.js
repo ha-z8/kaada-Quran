@@ -162,7 +162,6 @@ function init(){
  el('dockReciter').onchange=e=>changeReciter(e.target.value);
  el('audioElement').onended=()=>next(1,false);
  el('audioElement').onplaying=()=>{const w=settings();if(current>=0&&reciter().type!=='surah')w.followAudio(w.state.flat[current]);else w.followAudio(null)};
- el('audioElement').onerror=()=>{};
  el('audioElement').onerror=()=>{if(current>=0){settings().followAudio(null);status('تعذر تشغيل الملف الصوتي','هذا التسجيل غير متاح أو تعذر الوصول إليه. جرّب قارئًا آخر.');el('dockToggle').textContent='▶'}};
  el('dockToggle').onclick=()=>{const player=el('audioElement');if(player.paused)player.play().then(()=>el('dockToggle').textContent='❚❚').catch(()=>settings().toast('تعذر تشغيل التسجيل'));else{player.pause();el('dockToggle').textContent='▶'}};
  el('dockStop').onclick=stop;el('dockNext').onclick=()=>next(1,true);el('dockPrevious').onclick=()=>next(-1,true);

@@ -283,7 +283,7 @@ function renderSources(){
 function paintVerses(scroll=false){
  document.querySelectorAll('.verse-playing,.verse-found').forEach(n=>n.classList.remove('verse-playing','verse-found'));
  if(state.view!=='quran')return;
- for(const [key,cls] of [[state.searchTarget,'verse-found'],[state.playing,'verse-playing']]){if(!key)continue;const node=$('ayah-'+key.replace(':','-'));if(node){node.classList.add(cls);if(scroll)node.scrollIntoView({block:'center',behavior:'auto'})}}
+ for(const [key,cls] of [[state.searchTarget,'verse-found'],[state.playing,'verse-playing']]){if(!key)continue;const node=$('ayah-'+key.replace(':','-'));if(node){node.classList.add(cls);if(scroll&&((state.playing&&key===state.playing)||(!state.playing&&key===state.searchTarget)))node.scrollIntoView({block:'center',behavior:'auto'})}}
 }
 function followAudio(v){state.playing=v?v.s+':'+v.id:null;if(state.view!=='quran'){return}if(v){const page=printedPage(v.s,v.id);if(state.surah!==v.s||(state.mode==='mushaf'&&state.page!==page)){state.surah=v.s;state.page=page;state.ayah=v.id;history.replaceState(null,'','#quran/'+v.s+'/'+v.id);render()}}paintVerses(Boolean(v))}
 function closeDrawer(){state.selected=null;$('verseDrawer').hidden=true;$('overlay').hidden=true}

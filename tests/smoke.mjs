@@ -29,6 +29,28 @@ try{
  await page.locator('#mainSearch').fill('2:255');
  await page.locator('.search-suggestion[data-open="2:255"]').waitFor();
 
+ await page.locator('.search-suggestion[data-open="2:255"]').click();
+ await page.locator('#ayah-2-255.verse-found').waitFor();
+ await page.evaluate(()=>W.followAudio(W.state.flat.find(v=>v.s===2&&v.id===256)));
+ await page.locator('#ayah-2-256.verse-playing').waitFor();
+ assert.equal(await page.locator('#ayah-2-255.verse-found').count(),1,'Search highlight stays separate');
+ await page.evaluate(()=>W.followAudio(null));
+ assert.equal(await page.locator('.verse-playing').count(),0);
+ await page.locator('#ayah-2-255').click();
+ await page.route('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255',route=>route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:{sura:'2',aya:'255',translation:'TEST FIXTURE ONLY',footnotes:''}}}));
+ await page.locator('#studyTafsir').click();
+ await page.locator('#studyPanel').filter({hasText:'TEST FIXTURE ONLY'}).waitFor();
+ await page.locator('#studyAsbab').click();
+ assert.match(await page.locator('#studyPanel').innerText(),/لم تُضف رواية موثقة/);
+ await page.locator('#drawerClose').click();
+ await page.unroute('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255');
+ await open('#prayer');
+ await page.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{const date=new URL(route.request().url()).pathname.split('/').pop();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}})});
+ await page.locator('#prayerCity').fill('الرياض');
+ await page.locator('#prayerManual').click();
+ await page.locator('.prayer-row').first().waitFor();
+ assert.equal(await page.locator('.prayer-row').count(),6,'Prayer time fixture rows');
+ await page.unroute('https://api.aladhan.com/v1/timingsByCity/**');
  await open('#quran/3/1');
  await page.locator('.plain-reader').waitFor();
  assert.equal(await page.locator('.plain-verse').count(),200,'Al Imran must contain 200 verses');
