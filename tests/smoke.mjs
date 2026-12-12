@@ -21,7 +21,10 @@ const open=async hash=>{await page.goto(BASE+'/'+(hash||''),{waitUntil:'domconte
 try{
  await open('');
  await page.locator('.surah-card').first().waitFor();
- await page.locator('#homePrayer #prayerCity').waitFor();
+ await page.locator('#homePrayer #prayerTimes').waitFor();
+ assert.equal(await page.locator('#homePrayer #prayerCity').count(),0,'Location controls belong in settings');
+ await page.locator('#dailyDevotion').waitFor();
+ assert.equal(await page.locator('.horizontal-nav').evaluate(el=>getComputedStyle(el).position),'fixed');
  assert.equal(await page.title(),'منصة القرآن الكريم');
  for(const cls of ['.brand-emblem','.brand-calligraphy','.brand-footer']){await page.locator(cls).waitFor();await page.waitForFunction(c=>{const img=document.querySelector(c);return img?.complete&&img.naturalWidth>0},cls)}
  await page.locator('#homeCalendar .calendar-day.is-today').waitFor();
@@ -54,10 +57,11 @@ try{
  assert.match(await page.locator('#studyPanel').innerText(),/لم تُضف رواية موثقة/);
  await page.locator('#drawerClose').click();
  await page.unroute('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255');
- await open('#prayer');
+ await open('#settings');
  await page.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{const date=new URL(route.request().url()).pathname.split('/').pop();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}})});
  await page.locator('#prayerCity').fill('الرياض');
  await page.locator('#prayerManual').click();
+ await open('#prayer');
  await page.locator('.prayer-row').first().waitFor();
  assert.equal(await page.locator('.prayer-row').count(),6,'Prayer time fixture rows');
  assert.equal(await page.locator('.prayer-hour strong').nth(3).innerText(),'3:00','12-hour Asr display');
