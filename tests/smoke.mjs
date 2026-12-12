@@ -26,7 +26,7 @@ try{
  await open('');
  await page.locator('.prayer-hour strong').first().waitFor();
  await page.locator('.home-layout').waitFor();
- assert.match(await page.locator('#prayerStatus').innerText(),/الطائف/);
+ await page.waitForFunction(()=>document.getElementById('prayerStatus')?.textContent.includes('الطائف'));
  assert.ok((await page.locator('#siteHijri').innerText()).length>4);assert.ok((await page.locator('#siteGregorian').innerText()).length>4);assert.match(await page.locator('#siteClockPeriod').innerText(),/^[صم]$/);
  assert.equal(await page.locator('#nav > a[data-view="fatwa"]').count(),1);
  assert.ok(await page.locator('.brand-emblem').evaluate(el=>el.getBoundingClientRect().width>=70));
@@ -206,10 +206,22 @@ try{
  await open('#fatwa');await page.locator('.fatwa-card').first().waitFor();assert.equal(await page.locator('.fatwa-card').count(),25);await page.locator('#fatwaScholar').selectOption('ابن عثيمين');assert.equal(await page.locator('.fatwa-card').count(),9);await page.locator('#fatwaSearch').fill('zzzz-no-result');assert.equal(await page.locator('.fatwa-card').count(),0);
  await open('#adhkar');await page.locator('[data-devotion="riyadh"]').click();assert.equal(await page.locator('[data-extra]').count(),6);
  await open('#sources');await page.locator('.sources-grid a').first().waitFor();await page.locator('#extraSources').waitFor();assert.equal(await page.locator('#studySources').count(),1);assert.equal(await page.locator('#rotationSources').count(),1);assert.match(await page.locator('.footer-credit').innerText(),/هزاع الهزاع/);
+ // Full offline package test: actual local page JSON, explicit external fixtures (not real prayer or tafsir content).
+ const q=JSON.parse(fs.readFileSync(path.join(ROOT,'data/quran.json'),'utf8'));
+ await ctx.route('https://quranenc.com/api/v1/translation/sura/arabic_moyassar/**',route=>{const s=Number(new URL(route.request().url()).pathname.split('/').pop());return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:q[s-1].verses.map(v=>({sura:String(s),aya:String(v.id),translation:'TEST FIXTURE ONLY '+s+':'+v.id,footnotes:''}))}})});
+ await ctx.route('https://api.aladhan.com/v1/calendarByCity/**',route=>{const u=new URL(route.request().url()),[y,m]=u.pathname.split('/').slice(-2).map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:Array.from({length:days},(_,i)=>({date:{gregorian:{date:String(i+1).padStart(2,'0')+'-'+String(m).padStart(2,'0')+'-'+y}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}))}})});
+ await open('#settings');await page.locator('#saveOffline').click();
+ await page.waitForFunction(()=>document.querySelector('#offlineProgressText')?.textContent.includes('اكتمل حفظ هذه البيانات'),null,{timeout:150000});
+ const counts=await page.evaluate(async()=>Promise.all(['quran-page-layout-v1','quran-tafsir-moyassar-v1','quran-prayer-calendar-v1'].map(async n=>(await(await caches.open(n)).keys()).length)));
+ assert.deepEqual(counts,[604,114,12],'Full offline package cache inventory');
+ await page.locator('#settingsMode').selectOption('mushaf');
  await open('#home');await page.evaluate(async()=>navigator.serviceWorker.ready);
  await ctx.setOffline(true);
  await page.reload({waitUntil:'domcontentloaded'});
  await page.locator('.home-layout').waitFor({timeout:15000});await open('#library');await page.locator('.surah-card').first().waitFor();
+ await open('#quran/114/1');await page.locator('.quran-text[data-line-layout="source-aligned"]').waitFor();assert.ok(await page.locator('.printed-line').count()>0,'Previously unvisited page uses saved line data');
+ await page.locator('#ayah-114-1').click();await page.locator('#studyTafsir').click();await page.waitForFunction(()=>document.querySelector('#studyPanel')?.textContent.includes('TEST FIXTURE ONLY 114:1'));await page.locator('#drawerClose').click();
+ const futureSaved=await page.evaluate(async()=>{const [d,m,y]=CalendarView.todayKey().split('-').map(Number),n=new Date(Date.UTC(y,m,1)),key='01-'+String(n.getUTCMonth()+1).padStart(2,'0')+'-'+n.getUTCFullYear();return Boolean(await PrayerView.savedDay(PrayerView.currentPreference(),key))});assert.equal(futureSaved,true,'Next month prayer schedule available offline');
  await open('#quran/3/1');
  await page.locator('#modeSelect').waitFor();
  await page.locator('#modeSelect').selectOption('plain');
