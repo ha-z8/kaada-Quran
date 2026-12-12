@@ -18,11 +18,11 @@ function look(){
  $('theme').textContent=state.dark?'☀':'☾';
  document.documentElement.style.setProperty('--qsize',state.size+'px');
  document.documentElement.style.setProperty('--qfont',({Hafs:'WirdHafs',Naskh:'WirdNaskh',Digital:'WirdDigital'}[state.font]||'WirdHafs')+',"Traditional Arabic",serif');
- document.querySelectorAll('[data-view]').forEach(n=>n.classList.toggle('active',n.dataset.view===state.view));
+ document.querySelectorAll('[data-view]').forEach(n=>n.classList.toggle('active',(n.dataset.view===state.view||(state.view==='quran'&&n.dataset.view==='library'))));
 }
 function head(){
  const info={
- home:['منصة القرآن الكريم',''],
+ home:['منصة القرآن الكريم',''],library:['المصحف الشريف','فهرس السور'],plan:['خطة الختمة',''],qibla:['اتجاه القبلة',''],
  quran:['المصحف الشريف','المصحف الشريف'],
  adhkar:['الأذكار وحصن المسلم','حصن المسلم مع العدادات والمراجع'],
  audio:['التلاوات الصوتية','استماع مباشر وتنزيل للاستماع دون إنترنت'],
@@ -46,7 +46,7 @@ function go(view,s,a){
  window.scrollTo(0,0);
 }
 function route(){
- closeMoreMenu();
+ document.body.classList.remove('reading-focus');closeMoreMenu();
  const parts=location.hash.slice(1).split('/'),v=parts[0];
  if(v==='page'){
   state.view='quran';state.page=Math.max(1,Math.min(604,Number(parts[1])||1));
@@ -55,13 +55,16 @@ function route(){
   state.view='quran';state.surah=Math.max(1,Math.min(114,Number(parts[1])||state.last.s||1));
   state.ayah=Math.max(1,Math.min(surah(state.surah)?.verses.length||1,Number(parts[2])||1));
   state.page=printedPage(state.surah,state.ayah);
- }else state.view=['home','adhkar','audio','saved','tasbih','settings','sources','prayer'].includes(v)?v:'home';
+ }else state.view=['home','library','plan','qibla','adhkar','audio','saved','tasbih','settings','sources','prayer'].includes(v)?v:'home';
  render();
 }
 function render(){
  if(!state.quran.length||!state.hisn.length)return;
- look();head();
+ look();head();document.body.dataset.screen=state.view;
  if(state.view==='home'){renderHome();PrayerView.render('homePrayer');CalendarView.render('homeCalendar');DailyDevotion.render();}
+ if(state.view==='library')renderLibrary();
+ if(state.view==='plan')WorshipTools.plan();
+ if(state.view==='qibla')WorshipTools.qibla();
  if(state.view==='quran')renderQuran();
  if(state.view==='adhkar')renderHisn();
  if(state.view==='audio')renderAudio();
@@ -93,7 +96,7 @@ function qHighlight(text,q){
 function safeSnippet(text,limit=140){const value=String(text);if(value.length<=limit)return value;const end=value.lastIndexOf(' ',limit);return end>0?value.slice(0,end)+'…':value}
 
 function qSearchBar(){
- return '<div class="smart-search"><div class="smart-search-field"><span class="smart-search-symbol" aria-hidden="true">⌕</span><input id="mainSearch" type="search" class="input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggestions" autocomplete="off" placeholder="ابحث عن آية، كلمة، سورة، أو اكتب 2:255" value="'+esc(state.search)+'"><button type="button" id="searchButton" class="btn primary">بحث</button></div><div class="search-suggestions" id="searchSuggestions" role="listbox" hidden></div></div>';
+ return '<div class="smart-search"><div class="smart-search-field"><span class="smart-search-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="10" cy="10" r="6.5"/><path d="m15 15 5 5"/></svg></span><input id="mainSearch" type="search" class="input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggestions" autocomplete="off" placeholder="ابحث عن آية، كلمة، سورة، أو اكتب 2:255" value="'+esc(state.search)+'"><button type="button" id="searchButton" class="btn primary">بحث</button></div><div class="search-suggestions" id="searchSuggestions" role="listbox" hidden></div></div>';
 }
 function qSuggestions(){
  const field=$('mainSearch'),list=$('searchSuggestions');if(!field||!list)return;
@@ -103,11 +106,13 @@ function qSuggestions(){
  list.hidden=false;field.setAttribute('aria-expanded','true');
 }
 
+const UI_ICONS={"home":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 10.5 12 3l9 7.5V20a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1Z\"/></svg>","library":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 6C8 3 5 3 2 5v12c4-1 7 0 10 3 3-3 6-4 10-3V5c-3-2-6-2-10 1Zm0 0v14M4 22l8-6 8 6\"/></svg>","adhkar":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 21c-5 0-8-3-8-7V9a1.5 1.5 0 0 1 3 0v3-7a1.5 1.5 0 0 1 3 0v6-7a1.5 1.5 0 0 1 3 0v7-5a1.5 1.5 0 0 1 3 0v6l2-2c2-1 3 1 2 3l-3 5c-1 2-3 3-5 3Z\"/></svg>","audio":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 13v-1a9 9 0 0 1 18 0v1M3 13h4v7H5a2 2 0 0 1-2-2Zm18 0h-4v7h2a2 2 0 0 0 2-2Z\"/></svg>","prayer":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 21h18M6 21v-8h12v8M7 13c0-4 3-6 5-8 2 2 5 4 5 8M12 5V2M10 21v-4a2 2 0 0 1 4 0v4M2 21V8l1-2 1 2v13M20 21V8l1-2 1 2v13\"/></svg>","more":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"12\" r=\"1.5\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\"/><circle cx=\"19\" cy=\"12\" r=\"1.5\"/></svg>","tasbih":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"10\" r=\"7\" stroke-dasharray=\"1 3\" stroke-width=\"3\"/><path d=\"M12 17v5\"/></svg>","saved":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 3h12v18l-6-4-6 4Z\"/></svg>","settings":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></svg>","sources":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"M12 11v6m0-10v.1\"/></svg>","plan":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><rect x=\"4\" y=\"5\" width=\"16\" height=\"16\" rx=\"2\"/><path d=\"M8 3v4m8-4v4M4 10h16m-12 5 3 3 5-5\"/></svg>","qibla":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"9\"/><path d=\"m15.5 8.5-2 5-5 2 2-5Z\"/></svg>","sun":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"4\"/><path d=\"M12 2v2m0 16v2M2 12h2m16 0h2M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></svg>","moon":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.65\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M20 15a9 9 0 0 1-11-11 9 9 0 1 0 11 11Z\"/></svg>"};
 function renderHome(){
- const features=[['quran','القرآن الكريم','قراءة ومتابعة'],['adhkar','الأذكار','حصن المسلم'],['audio','التلاوات','استمع للقرآن']];
- const icons={"home":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 11 12 3l9 8M5 10v10a1 1 0 0 0 1 1h4v-6a2 2 0 0 1 4 0v6h4a1 1 0 0 0 1-1V10\"/></svg>","quran":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 5C8 2 4 3 2 5v11c4-1 7 0 10 3 3-3 6-4 10-3V5c-2-2-6-3-10 0Zm0 0v14M3 22l9-6 9 6M5 8l4 2m-4 2 4 2m10-6-4 2m4 2-4 2\"/></svg>","adhkar":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M12 20c-2 1-4 0-5-2L3 11c-.7-1.4 1-2.7 2-1.5l3 3.5V5a1.5 1.5 0 0 1 3 0v5m1-4.5V4a1.5 1.5 0 0 1 3 0v6m0-4.5a1.5 1.5 0 0 1 3 0v6m0-3a1.5 1.5 0 0 1 3 0V14a7 7 0 0 1-7 7h-2\"/></svg>","audio":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M4 13v-1a8 8 0 0 1 16 0v1M4 12h3v8H4zm13 0h3v8h-3z\"/></svg>","prayer":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 21h18M5 21v-8h14v8M7 13c0-4 3-6 5-8 2 2 5 4 5 8M12 5V2M10 21v-4a2 2 0 0 1 4 0v4M2 21V7l1-2 1 2v14M20 21V7l1-2 1 2v14\"/></svg>","more":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"5\" cy=\"12\" r=\"1.5\"/><circle cx=\"12\" cy=\"12\" r=\"1.5\"/><circle cx=\"19\" cy=\"12\" r=\"1.5\"/></svg>","tasbih":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"10\" r=\"7\" stroke-dasharray=\"1 3\" stroke-width=\"3\"/><path d=\"M12 17v5\"/></svg>","saved":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M6 3h12v18l-6-4-6 4Z\"/></svg>","settings":"<svg viewBox=\"0 0 24 24\" width=\"24\" height=\"24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><circle cx=\"12\" cy=\"12\" r=\"3\"/><path d=\"M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2\"/></svg>"};
- const feature=([id,title,sub])=>'<button class="feature" data-go="'+id+'"><span class="feature-icon">'+icons[id]+'</span><span class="feature-label"><strong>'+title+'</strong><small>'+sub+'</small></span><span class="feature-arrow" aria-hidden="true">‹</span></button>';
- $('content').innerHTML='<div class="today-dashboard"><div id="homePrayer"></div><div id="homeCalendar"></div></div><section id="dailyDevotion" class="daily-devotion"></section><section class="resume-card"><div><small>المصحف الشريف</small><h2>متابعة القراءة</h2><p>سورة '+esc(surah(state.last.s).name)+' · الآية '+num(state.last.a)+'</p></div><button class="btn" data-resume>متابعة ←</button></section><div class="section-head"><h2>أقسام المنصة</h2></div><div class="cards3 home-links">'+features.map(feature).join('')+'</div><div class="quick-tools">'+[['tasbih','المسبحة الإلكترونية',''],['saved','العلامات المرجعية',''],['prayer','مواقيت الصلاة','']].map(feature).join('')+'</div><section class="devotion-shortcuts"><button class="btn" data-devotion="morning">أذكار الصباح</button><button class="btn" data-devotion="evening">أذكار المساء</button><button class="btn" data-devotion="sleep">أذكار النوم</button><button class="btn" data-devotion="prayers">أذكار الصلاة</button><button class="btn" data-devotion="khatm">أدعية ختم القرآن</button><button class="btn" data-devotion="books">مكتبة الأذكار</button></section><div class="section-head"><h2>سور القرآن الكريم</h2><span>١١٤ سورة</span></div>'+qSearchBar()+'<div class="surah-grid">'+surahCards()+'</div><section class="college-home"><img src="./assets/brand/mono.png" alt="شعار منصة القرآن الكريم"><div><strong>منصة القرآن الكريم</strong><small>القرآن والذكر</small></div></section>';
+ const f=(id,title,sub,attr='data-go')=>'<button class="feature" '+attr+'="'+id+'"><span class="feature-icon">'+(UI_ICONS[id]||UI_ICONS.adhkar)+'</span><span class="feature-label"><strong>'+title+'</strong><small>'+sub+'</small></span></button>';
+ $('content').innerHTML='<div class="home-layout"><section class="today-dashboard"><div id="homePrayer"></div><div id="homeCalendar"></div></section><section id="dailyDevotion" class="daily-devotion"></section><section class="resume-card"><div class="resume-icon">'+UI_ICONS.library+'</div><div class="resume-info"><small>آخر موضع محفوظ</small><h2>سورة '+esc(surah(state.last.s).name)+'</h2><p>الآية '+num(state.last.a)+'</p></div><button class="btn primary" data-resume>متابعة القراءة</button></section><section class="home-section"><div class="section-head"><h2>عبادات اليوم</h2><a href="#adhkar">جميع الأذكار ←</a></div><div class="daily-grid">'+f('morning','أذكار الصباح','ورد الصباح','data-devotion')+f('evening','أذكار المساء','ورد المساء','data-devotion')+f('sleep','أذكار النوم','قبل النوم','data-devotion')+f('prayers','أذكار الصلاة','بعد الصلاة','data-devotion')+'</div></section><section class="home-section"><div class="section-head"><h2>أدواتك</h2></div><div class="home-links">'+f('plan','خطة الختمة','هدف قراءة شخصي')+f('qibla','اتجاه القبلة','حسب موقعك')+f('tasbih','المسبحة','عداد محفوظ')+'</div></section></div>';
+}
+function renderLibrary(){
+ $('content').innerHTML='<div class="section-head"><div><span class="overline">رواية حفص عن عاصم</span><h2>المصحف الشريف</h2></div><button class="btn primary" data-resume>متابعة القراءة</button></div>'+qSearchBar()+'<section class="library-panel"><div class="section-head"><h3>فهرس السور</h3><span>١١٤ سورة</span></div><div class="surah-grid">'+surahCards()+'</div></section>';
 }
 function renderSaved(){
  const rows=state.marks.map(key=>{const parts=key.split(':').map(Number),v=verse(parts[0],parts[1]);if(!v)return '';return '<button class="search-result" data-open="'+parts[0]+':'+parts[1]+'"><span class="tag">سورة '+esc(surah(parts[0]).name)+' · الآية '+num(parts[1])+'</span><p>'+esc(basmala({...v,s:parts[0]}).text)+'</p><small>فتح الموضع ←</small></button>'}).join('');
@@ -198,7 +203,7 @@ function renderPlainSurah(s){
 }
 function renderQuran(){
  const s=surah(state.surah);
- let html='<div class="reader-head"><h2>سورة '+esc(s.name)+'</h2><button class="btn small" data-resume>آخر موضع قراءة</button></div>'+toolbar();
+ let html='<div class="reader-head"><a class="btn small" href="#library">→ الفهرس</a><h2>سورة '+esc(s.name)+'</h2><button class="btn small" id="focusReader" aria-pressed="false">تركيز</button></div>'+toolbar();
  if(state.mode==='plain'){
   html+=renderPlainSurah(state.surah);
  }else if(state.mode==='verses'){
@@ -214,6 +219,7 @@ function renderQuran(){
  }
  $('content').innerHTML=html;
  if(state.mode==='mushaf')upgradeMushaf(state.page);
+ $('focusReader').onclick=()=>{const on=document.body.classList.toggle('reading-focus');$('focusReader').setAttribute('aria-pressed',String(on));$('focusReader').textContent=on?'إنهاء التركيز':'تركيز'};
 }
 function dhikrGoal(v){return Math.max(1,Number.parseInt(v.count,10)||1)}
 function renderHisn(){
@@ -232,7 +238,7 @@ function renderHisn(){
   const id=state.chapter+':'+v.i,goal=dhikrGoal(v),count=Math.min(goal,Number(state.counts[id])||0),complete=count>=goal;
   return '<article class="dhikr-card '+(complete?'done':'')+'"><div class="tag">الذكر '+num(v.i+1)+' <span class="pill">'+(complete?'✓ مكتمل':'المطلوب '+num(goal))+'</span></div><div class="dhikr-text">'+esc(v.text)+'</div><p class="dhikr-ref">'+esc(v.reference||'لا يوجد مرجع مذكور')+'</p><div class="count-row"><button class="btn primary count-button" data-count="'+id+'" '+(complete?'disabled':'')+'>'+(complete?'✓ أُكمل الذكر':'اضغط للعدّ')+' <strong>'+num(count)+' / '+num(goal)+'</strong></button><button class="btn small" data-reset="'+id+'">إعادة</button><button class="btn small" data-fav="'+id+'">'+(state.fav.includes(id)?'★ محفوظ':'☆ حفظ')+'</button><button class="btn small" data-copydhikr="'+id+'">نسخ</button></div></article>';
  }).join('');
- $('content').innerHTML='<div class="section-head"><h2>حصن المسلم</h2><button class="btn small" data-devotion="books">مكتبة الأذكار</button><span>'+num(state.hisn.length)+' بابًا · '+num(state.hisn.reduce((a,c)=>a+c.items.length,0))+' ذكرًا</span></div>'+progressCard+tabs+'<div class="two-col"><aside class="panel"><input id="hisnSearch" class="input" placeholder="ابحث في الأذكار…" value="'+esc(state.hisnSearch)+'"><div class="chapter-list">'+(list||'<div class="empty">لا توجد نتائج</div>')+'</div></aside><section><div class="section-head"><h2>'+esc(c.title)+'</h2><span>'+num(chapterDone)+' / '+num(c.items.length)+' مكتمل</span></div>'+(cards||'<div class="empty">لا توجد أذكار مطابقة</div>')+'</section></div>';
+ $('content').innerHTML='<div class="section-head"><h2>حصن المسلم</h2><div class="chips"><button class="btn small" data-devotion="books">مكتبة الأذكار</button><button class="btn small" data-devotion="khatm">أدعية الختم</button></div><span>'+num(state.hisn.length)+' بابًا · '+num(state.hisn.reduce((a,c)=>a+c.items.length,0))+' ذكرًا</span></div>'+progressCard+tabs+'<div class="two-col"><aside class="panel"><input id="hisnSearch" class="input" placeholder="ابحث في الأذكار…" value="'+esc(state.hisnSearch)+'"><div class="chapter-list">'+(list||'<div class="empty">لا توجد نتائج</div>')+'</div></aside><section><div class="section-head"><h2>'+esc(c.title)+'</h2><span>'+num(chapterDone)+' / '+num(c.items.length)+' مكتمل</span></div>'+(cards||'<div class="empty">لا توجد أذكار مطابقة</div>')+'</section></div>';
 }
 function renderAudio(){
  const r=AudioEngine.reciter(),prefs=AudioEngine.getPreferences(),chapterOnly=r.type==='surah';

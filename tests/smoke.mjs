@@ -25,7 +25,8 @@ try{
  await ctx.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{const date=new URL(route.request().url()).pathname.split('/').pop();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}})});
  await open('');
  await page.locator('.prayer-row').first().waitFor();
- await page.locator('.surah-card').first().waitFor();
+ await page.locator('.home-layout').waitFor();
+ assert.equal(await page.locator('.surah-card').count(),0,'Home must not duplicate Quran index');
  await page.locator('#homePrayer #prayerTimes').waitFor();
  assert.equal(await page.locator('#homePrayer #prayerCity').count(),0,'Location controls belong in settings');
  await page.locator('#dailyDevotion .devotion-text').waitFor();
@@ -51,8 +52,12 @@ try{
  assert.equal(await page.locator('.annual-grid .calendar-month').count(),12,'Full Hijri calendar');
  await page.locator('[data-cal-toggle]').click();
  assert.match(await page.locator('#siteClock').innerText(),/^\d{1,2}:\d{2}$/,'12 hour clock');
- assert.equal(await page.locator('.surah-card').count(),114,'114 surahs visible');
- assert.equal(await page.locator('.home-links .feature').count(),3,'Compact home links');
+ assert.equal(await page.locator('.home-links .feature').count(),3,'Three home tools');
+ await open('#plan');await page.locator('#planAdd').click();assert.match(await page.locator('.tool-card h3').innerText(),/١/);await page.reload();await page.locator('#planUndo').click();
+ await open('#qibla');await page.locator('#qiblaGPS').waitFor();assert.ok(await page.evaluate(()=>Math.abs(WorshipTools.bearing(24.7136,46.6753)-243.7)<3));
+ await open('#library');
+ assert.equal(await page.locator('.surah-card').count(),114,'114 surahs visible in dedicated index');
+
  await page.locator('#mainSearch').fill('الرحمن');
  await page.locator('.search-suggestions:not([hidden])').waitFor();
  assert.ok((await page.locator('.search-suggestion').count())>0,'Local Quran search suggestions');
@@ -177,7 +182,7 @@ try{
  await open('#home');await page.evaluate(async()=>navigator.serviceWorker.ready);
  await ctx.setOffline(true);
  await page.reload({waitUntil:'domcontentloaded'});
- await page.locator('.surah-card').first().waitFor({timeout:15000});
+ await page.locator('.home-layout').waitFor({timeout:15000});await open('#library');await page.locator('.surah-card').first().waitFor();
  await open('#quran/3/1');
  await page.locator('#modeSelect').waitFor();
  await page.locator('#modeSelect').selectOption('plain');

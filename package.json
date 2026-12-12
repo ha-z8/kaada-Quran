@@ -48,7 +48,8 @@
       "!tests/**",
       "study-prayer.js",
       "modern-ui.css",
-      "calendar.js"
+      "calendar.js",
+      "worship-tools.js"
     ],
     "extraResources": [
       {
