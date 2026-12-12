@@ -44,9 +44,14 @@ try{
  assert.equal(await page.locator('#pauseDevotion').getAttribute('aria-pressed'),'true');
  await page.locator('#pauseDevotion').click();
  assert.equal(await page.locator('#pauseDevotion').getAttribute('aria-pressed'),'false');
- await page.waitForFunction(()=>{const i=document.querySelector('.brand-emblem');return i?.complete&&i.naturalWidth>=125});
+ await page.waitForFunction(()=>{const i=document.querySelector('.brand-emblem');return i?.complete&&i.naturalWidth===1503&&i.naturalHeight===1536});
  const transparent=await page.locator('.brand-emblem').evaluate(img=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,1,1).data[3]});
  assert.equal(transparent,0,'Transparent logo corner');
+ for(const [cls,w,h] of [['.brand-emblem',1503,1536],['.brand-footer',1503,1536],['.brand-calligraphy',1536,384]]){
+ await page.waitForFunction(({cls,w,h})=>{const i=document.querySelector(cls);return i?.complete&&i.naturalWidth===w&&i.naturalHeight===h},{cls,w,h});
+ const alpha=await page.locator(cls).evaluate(img=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,1,1).data[3]});
+ assert.equal(alpha,0,'True alpha: '+cls);
+ }
  assert.equal(await page.locator('.horizontal-nav').evaluate(el=>getComputedStyle(el).position),'fixed');
  assert.equal(await page.title(),'منصة القرآن الكريم');
  for(const cls of ['.brand-emblem','.brand-calligraphy','.brand-footer']){await page.locator(cls).waitFor();await page.waitForFunction(c=>{const img=document.querySelector(c);return img?.complete&&img.naturalWidth>0},cls)}
