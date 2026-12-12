@@ -2,7 +2,7 @@
   "name": "wird-offline-desktop",
   "version": "6.0.0",
   "private": true,
-  "description": "WIRD Quran, Hisn and offline recitations desktop",
+  "description": "منصة القرآن الكريم — المصحف والأذكار والتلاوات",
   "main": "desktop/main.cjs",
   "author": "Hazaa Al Hazaa",
   "license": "UNLICENSED",

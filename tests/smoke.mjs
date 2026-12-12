@@ -22,6 +22,8 @@ try{
  await open('');
  await page.locator('.surah-card').first().waitFor();
  await page.locator('#homePrayer #prayerCity').waitFor();
+ assert.equal(await page.title(),'منصة القرآن الكريم');
+ for(const cls of ['.brand-emblem','.brand-calligraphy','.brand-footer']){await page.locator(cls).waitFor();await page.waitForFunction(c=>{const img=document.querySelector(c);return img?.complete&&img.naturalWidth>0},cls)}
  await page.locator('#homeCalendar .calendar-day.is-today').waitFor();
  await page.locator('[data-cal-toggle]').click();
  assert.equal(await page.locator('.annual-grid .calendar-month').count(),12,'Full Gregorian calendar');

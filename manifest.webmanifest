@@ -1,6 +1,6 @@
 {
   "name": "منصة القرآن الكريم",
-  "short_name": "القرآن الكريم",
+  "short_name": "منصة القرآن",
   "lang": "ar",
   "dir": "rtl",
   "start_url": "./",
@@ -14,6 +14,12 @@
       "sizes": "any",
       "type": "image/svg+xml",
       "purpose": "any maskable"
+    },
+    {
+      "src": "./assets/brand/color.webp",
+      "sizes": "78x80",
+      "type": "image/webp",
+      "purpose": "any"
     }
   ]
 }
