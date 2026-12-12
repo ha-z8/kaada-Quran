@@ -180,8 +180,8 @@ function fitTextLines(target){
  let size=base*width/520;size=Math.max(12,Math.min(base,size));
  target.style.setProperty('--mushaf-size',size+'px');
  for(let pass=0;pass<6;pass++){
-  const max=Math.max(...lines.map(l=>l.scrollWidth));if(max<=width+1)break;
-  size*=Math.min(.98,(width-2)/max);target.style.setProperty('--mushaf-size',size.toFixed(3)+'px');
+  const ratio=Math.min(...lines.map(l=>l.scrollWidth>l.clientWidth+1?Math.max(.25,(l.clientWidth-2)/l.scrollWidth):1));if(ratio>=1)break;
+  size*=Math.min(.98,ratio);target.style.setProperty('--mushaf-size',size.toFixed(3)+'px');
  }
  target.dataset.fit='complete';
 }
@@ -362,7 +362,7 @@ function handleClick(e){
  if(t.dataset.surah){state.searchTarget=null;go('quran',Number(t.dataset.surah),1);return}
  if(t.hasAttribute('data-resume')){state.searchTarget=null;go('quran',state.last.s,state.last.a);return}
  if(t.dataset.open){const v=pair(t.dataset.open);if(v){state.searchTarget=t.dataset.open;go('quran',v.s,v.a);requestAnimationFrame(()=>requestAnimationFrame(()=>paintVerses(true)))}return}
- if(t.dataset.ayah){const v=pair(t.dataset.ayah);if(v)openDrawer(v.s,v.a);return}
+ if(t.dataset.ayah){if(window.getSelection()?.toString().trim())return;const v=pair(t.dataset.ayah);if(v)openDrawer(v.s,v.a);return}
  if(t.dataset.mark){const v=pair(t.dataset.mark);if(v)mark(v.s,v.a);return}
  if(t.dataset.page){location.hash='#page/'+Math.max(1,Math.min(604,state.page+Number(t.dataset.page)));return}
  if(t.dataset.size){state.size=Math.max(22,Math.min(46,state.size+Number(t.dataset.size)));save('size',state.size);render();return}

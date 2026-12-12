@@ -99,6 +99,7 @@ try{
  assert.equal(await page.locator('.prayer-hour small').nth(3).innerText(),'م');
  await ctx.unroute('https://api.aladhan.com/v1/timingsByCity/**');
  await open('#quran/3/1');
+ await page.locator('#modeSelect').selectOption('plain');
  await page.locator('.plain-reader').waitFor();
  assert.equal(await page.locator('.plain-verse').count(),200,'Al Imran must contain 200 verses');
  assert.equal(await page.locator('.plain-basmala').count(),1,'Basmala separate and complete');
