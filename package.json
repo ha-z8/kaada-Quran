@@ -45,7 +45,8 @@
       "assets/**",
       "fonts/**",
       "data/**",
-      "!tests/**"
+      "!tests/**",
+      "study-prayer.js"
     ],
     "extraResources": [
       {
