@@ -1,6 +1,8 @@
 name: WIRD 5 browser smoke
 on:
   push:
+    branches: [main, 'wird/**']
+  pull_request:
     branches: [main]
   workflow_dispatch:
 permissions:

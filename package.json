@@ -2,7 +2,7 @@
   "name": "wird-offline-desktop",
   "version": "6.0.0",
   "private": true,
-  "description": "WIRD Quran, Hisn and offline recitations desktop",
+  "description": "منصة القرآن الكريم — المصحف والأذكار والتلاوات",
   "main": "desktop/main.cjs",
   "author": "Hazaa Al Hazaa",
   "license": "UNLICENSED",
@@ -10,8 +10,9 @@
     "start": "electron .",
     "download:audio": "node tools/download-default-audio.mjs --all",
     "prepare:icons": "node tools/create-icons.mjs",
-    "build:win": "node tools/verify-offline.mjs && npm run prepare:icons && electron-builder --win nsis portable --x64",
-    "build:win:portable": "node tools/verify-offline.mjs && npm run prepare:icons && electron-builder --win portable --x64"
+    "build:win": "npm run test:desktop-assets && node tools/verify-offline.mjs && npm run prepare:icons && electron-builder --win nsis portable --x64",
+    "build:win:portable": "npm run test:desktop-assets && node tools/verify-offline.mjs && npm run prepare:icons && electron-builder --win portable --x64",
+    "test:desktop-assets": "node tests/desktop-assets.mjs"
   },
   "devDependencies": {
     "electron": "^35.0.0",
@@ -32,6 +33,7 @@
       "index.html",
       "v5.js",
       "v5.css",
+      "wird-ui-v8.css",
       "audio5.js",
       "audio.html",
       "adhkar.html",
@@ -43,7 +45,13 @@
       "assets/**",
       "fonts/**",
       "data/**",
-      "!tests/**"
+      "!tests/**",
+      "study-prayer.js",
+      "modern-ui.css",
+      "calendar.js",
+      "worship-tools.js",
+      "ui-icons.js",
+      "knowledge.js"
     ],
     "extraResources": [
       {

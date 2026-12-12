@@ -1,0 +1,19 @@
+'use strict';
+const WorshipTools=(()=>{
+ const key='quran-plan-v1',num=n=>Number(n).toLocaleString('ar-SA'),today=()=>CalendarView.todayKey();
+ function read(){try{const p=JSON.parse(localStorage.getItem(key)||'null');if(p&&Number.isInteger(p.days)&&p.days>=1&&p.days<=120&&Number.isInteger(p.pages)&&p.pages>=0&&p.pages<=604)return p}catch{}return {days:30,pages:0,start:today()}}
+ function write(p){try{localStorage.setItem(key,JSON.stringify(p))}catch{}}
+ function plan(){const p=read(),target=Math.ceil(604/p.days),remain=604-p.pages;const root=document.getElementById('content');
+ root.innerHTML='<div class="section-head"><h2>خطة ختم القرآن</h2></div><section class="tool-card"><span class="overline">ختمتك الشخصية</span><h3>'+num(p.pages)+' / ٦٠٤ صفحة</h3><div class="progressbar"><div style="width:'+p.pages/604*100+'%"></div></div><p class="muted">المتبقي '+num(remain)+' صفحة · سجّل ما قرأته بنفسك، ولا يُحسب فتح الصفحة إنجازًا.</p><label for="planDays">مدة الختمة بالأيام</label><select id="planDays">'+[7,14,30,45,60,90,120].map(d=>'<option value="'+d+'" '+(d===p.days?'selected':'')+'>'+num(d)+' يومًا</option>').join('')+'</select><p>هدفك اليومي: <strong>'+num(target)+' صفحة</strong></p><div class="chips"><button class="btn primary" id="planAdd">تسجيل صفحة</button><button class="btn" id="planUndo">تراجع عن صفحة</button><a class="btn" href="#library">فتح المصحف</a></div><button class="btn small" id="planReset">بدء ختمة جديدة</button><p class="muted" id="planFeedback" role="status"></p></section>';
+ root.querySelector('#planDays').onchange=e=>{p.days=Number(e.target.value);write(p);plan()};
+ root.querySelector('#planAdd').onclick=()=>{p.pages=Math.min(604,p.pages+1);write(p);plan()};
+ root.querySelector('#planUndo').onclick=()=>{p.pages=Math.max(0,p.pages-1);write(p);plan()};
+ root.querySelector('#planReset').onclick=()=>{if(confirm('هل تريد تصفير تقدم الختمة الحالية؟')){p.pages=0;p.start=today();write(p);plan()}};
+ }
+ function bearing(lat,lon){const r=Math.PI/180,p=lat*r,k=21.422487*r,d=(39.826206-lon)*r;return (Math.atan2(Math.sin(d),Math.cos(p)*Math.tan(k)-Math.sin(p)*Math.cos(d))/r+360)%360}
+ function qibla(){const root=document.getElementById('content');root.innerHTML='<div class="section-head"><h2>اتجاه القبلة</h2></div><section class="tool-card qibla-card"><div class="compass" aria-hidden="true"><span class="north">شمال</span><span class="south">جنوب</span><span class="east">شرق</span><span class="west">غرب</span><div class="compass-needle" id="qiblaNeedle" hidden>↑</div></div><h3 id="qiblaResult">حدد موقعك لحساب الاتجاه</h3><p class="muted">الزاوية من الشمال الجغرافي، باتجاه عقارب الساعة. الرسم ليس بوصلة حية ولا يتتبع دوران الهاتف.</p><button class="btn primary" id="qiblaGPS">'+uiIcon('location')+' استخدام موقعي</button><p id="qiblaStatus" class="muted" role="status"></p></section>';
+ const output=root.querySelector('#qiblaResult'),status=root.querySelector('#qiblaStatus'),needle=root.querySelector('#qiblaNeedle');
+ root.querySelector('#qiblaGPS').onclick=()=>{if(!navigator.geolocation){status.textContent='الموقع غير متاح على هذا الجهاز.';return}status.textContent='يتم الحساب على جهازك دون إرسال موقعك.';navigator.geolocation.getCurrentPosition(pos=>{if(!output.isConnected)return;const {latitude,longitude}=pos.coords;if(Math.abs(latitude-21.422487)<.0001&&Math.abs(longitude-39.826206)<.0001){status.textContent='أنت قريب جدًا من الكعبة؛ اتبع الاتجاه الموضعي.';return}const deg=bearing(latitude,longitude);output.textContent=num(Math.round(deg))+'° من الشمال';needle.hidden=false;needle.style.transform='translate(-50%,-50%) rotate('+deg+'deg)';status.textContent='اتجاه محسوب تقريبيًا من إحداثيات موقعك.'},()=>{if(status.isConnected)status.textContent='تعذر تحديد الموقع. تحقق من إذن الموقع.'},{timeout:10000,maximumAge:300000})};
+ }
+ return {plan,qibla,bearing};
+})();

@@ -32,6 +32,8 @@ jobs:
           $tokens=$null; $errors=$null
           [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path 'Make-Windows-Offline.ps1'),[ref]$tokens,[ref]$errors) | Out-Null
           if($errors.Count -ne 0){throw ($errors | Out-String)}
+      - name: Verify web assets in desktop package
+        run: node tests/desktop-assets.mjs
       - name: Install builder
         run: npm install
       - name: Create proper brand icons

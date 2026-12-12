@@ -1,10 +1,11 @@
-const VERSION='wird-shell-v8-20261107';
-const CORE=['./','./index.html','./v5.css?v=8.0','./wird-ui-v8.css?v=8.0','./audio5.js?v=8.0','./v5.js?v=8.0','./manifest.webmanifest','./icon.svg','./data/quran.json','./data/hisn.json','./data/reciters-extra.json','./data/mushaf/verse-page-index.json','./assets/college-logo.png'];
+const VERSION='wird-shell-v21.1-20261212';
+const CORE=['./','./index.html','./modern-ui.css?v=21.1','./ui-icons.js?v=21.1','./knowledge.js?v=21.1','./worship-tools.js?v=21.1','./calendar.js?v=21.1','./study-prayer.js?v=21.1','./audio5.js?v=21.1','./v5.js?v=21.1','./manifest.webmanifest?v=21.1','./icon.svg','./assets/brand/color-transparent.webp?v=21.1','./assets/brand/mono.png?v=21.1','./assets/brand/wordmark.png?v=21.1','./assets/brand/icon-192.png?v=21.1','./assets/brand/icon-512.png?v=21.1','./fonts/kfg-naskh.woff2','./data/quran.json','./data/hisn.json','./data/reciters-extra.json','./data/mushaf/verse-page-index.json','./assets/college-logo.png'];
 const OPTIONAL=['./adhkar.html','./audio.html','./og-cover.svg','./fonts/kfg-hafs.woff2','./fonts/kfg-naskh.woff2','./fonts/kfg-digital-v2.woff2','./fonts/ui/site.woff2','./fonts/ui/site.woff','./fonts/ui/site.ttf','./fonts/ui/site.otf'];
 self.addEventListener('install',event=>{event.waitUntil((async()=>{const cache=await caches.open(VERSION);await cache.addAll(CORE);await Promise.all(OPTIONAL.map(async url=>{try{await cache.add(url)}catch{}}));await self.skipWaiting()})())});
 self.addEventListener('activate',event=>{event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k!==VERSION&&k!=='wird-audio-v5'&&k!=='wird-qcf-v6'&&(k.startsWith('wird-')||k.startsWith('kaada-quran-'))).map(k=>caches.delete(k)));await self.clients.claim()})())});
-self.addEventListener('fetch',event=>{const request=event.request,url=new URL(request.url);if(request.method!=='GET'||url.origin!==location.origin)return;event.respondWith((async()=>{const cache=await caches.open(VERSION),cached=await caches.match(request,{ignoreSearch:true});
- if(request.mode==='navigate'){try{const response=await fetch(request);if(response.ok)await cache.put(request,response.clone());return response}catch{return cached||await cache.match('./index.html')||Response.error()}}
+self.addEventListener('fetch',event=>{const request=event.request,url=new URL(request.url);if(request.method!=='GET'||url.origin!==location.origin)return;event.respondWith((async()=>{const cache=await caches.open(VERSION),cached=await cache.match(request);
+ if(request.mode==='navigate'){try{const response=await fetch(request,{cache:'no-store'});if(response.ok)await cache.put(request,response.clone());return response}catch{return cached||await cache.match('./index.html')||Response.error()}}
  if(cached)return cached;
+ if(/\/data\/mushaf\/pages\/page-\d{3}\.json$/.test(url.pathname)){const saved=await (await caches.open('quran-page-layout-v1')).match(request);if(saved)return saved;}
  try{const response=await fetch(request);if(response.ok)await cache.put(request,response.clone());return response}catch{return Response.error()}
 })())});

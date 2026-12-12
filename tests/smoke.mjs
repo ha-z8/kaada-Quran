@@ -19,17 +19,101 @@ page.on('pageerror',e=>errors.push(e.message));
 const BASE='http://127.0.0.1:39393';
 const open=async hash=>{await page.goto(BASE+'/'+(hash||''),{waitUntil:'domcontentloaded'});await page.locator('#content:not(:has(.loading))').waitFor({timeout:20000})};
 try{
+ // Register external fixtures before service worker activation, and verify the requested verse.
+ let tafsirRequests=0;
+ await ctx.route('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255',route=>{tafsirRequests++;return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:{sura:'2',aya:'255',translation:'TEST FIXTURE ONLY',footnotes:''}}})});
+ await ctx.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{const date=new URL(route.request().url()).pathname.split('/').pop();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}})});
  await open('');
- await page.locator('.surah-card').first().waitFor();
- assert.equal(await page.locator('.surah-card').count(),114,'114 surahs visible');
- assert.equal(await page.locator('.home-links .feature').count(),3,'Compact home links');
+ await page.locator('.prayer-hour strong').first().waitFor();
+ await page.locator('.home-layout').waitFor();
+ await page.waitForFunction(()=>document.getElementById('prayerStatus')?.textContent.includes('الطائف'));
+ assert.ok((await page.locator('#siteHijri').innerText()).length>4);assert.ok((await page.locator('#siteGregorian').innerText()).length>4);assert.match(await page.locator('#siteClockPeriod').innerText(),/^[صم]$/);
+ assert.equal(await page.locator('#nav > a[data-view="fatwa"]').count(),1);
+ assert.ok(await page.locator('.brand-emblem').evaluate(el=>el.getBoundingClientRect().width>=70));
+ assert.equal(await page.locator('.topbar .settings-link').count(),0);assert.equal(await page.locator('#navExtra [data-view="settings"] svg[data-icon="settings"]').count(),1);
+ assert.equal(await page.locator('#theme svg[data-icon="moon"]').count(),1);
+ await page.locator('#theme').click();assert.equal(await page.locator('#theme svg[data-icon="sun"]').count(),1);await page.locator('#theme').click();
+ for(const [view,icon] of [['home','home'],['library','library'],['adhkar','adhkar'],['audio','audio'],['settings','settings'],['prayer','prayer']])assert.equal(await page.locator('#nav [data-view="'+view+'"] svg[data-icon="'+icon+'"]').count(),1,'Icon for '+view);
+ for(const name of ['morning','evening','sleep','prayers'])assert.equal(await page.locator('[data-devotion="'+name+'"] svg[data-icon="'+name+'"]').count(),1);
+ assert.equal(await page.locator('.surah-card').count(),0,'Home must not duplicate Quran index');
+ await page.locator('#homePrayer #prayerTimes').waitFor();
+ assert.equal(await page.locator('#homePrayer #prayerCity').count(),0,'Location controls belong in settings');
+ await page.locator('#dailyDevotion .devotion-text').waitFor();
+ const originalDhikr=await page.locator('.devotion-text').innerText();
+ await page.locator('#nextDevotion').click();
+ assert.notEqual(await page.locator('.devotion-text').innerText(),originalDhikr,'Manual next changes devotion');
+ await page.locator('#prevDevotion').click();
+ assert.equal(await page.locator('.devotion-text').innerText(),originalDhikr,'Previous returns to same text');
+ await page.locator('#pauseDevotion').click();
+ assert.equal(await page.locator('#pauseDevotion').getAttribute('aria-pressed'),'true');
+ await page.locator('#pauseDevotion').click();
+ assert.equal(await page.locator('#pauseDevotion').getAttribute('aria-pressed'),'false');
+ await page.waitForFunction(()=>{const i=document.querySelector('.brand-emblem');return i?.complete&&i.naturalWidth===1503&&i.naturalHeight===1536});
+ const transparent=await page.locator('.brand-emblem').evaluate(img=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,1,1).data[3]});
+ assert.equal(transparent,0,'Transparent logo corner');
+ for(const [cls,w,h] of [['.brand-emblem',1503,1536],['.brand-footer',1503,1536],['.brand-calligraphy',1536,384]]){
+ await page.waitForFunction(({cls,w,h})=>{const i=document.querySelector(cls);return i?.complete&&i.naturalWidth===w&&i.naturalHeight===h},{cls,w,h});
+ const alpha=await page.locator(cls).evaluate(img=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,1,1).data[3]});
+ assert.equal(alpha,0,'True alpha: '+cls);
+ }
+ assert.equal(await page.locator('.horizontal-nav').evaluate(el=>getComputedStyle(el).position),'fixed');
+ assert.equal(await page.title(),'منصة القرآن الكريم');
+ for(const cls of ['.brand-emblem','.brand-calligraphy','.brand-footer']){await page.locator(cls).waitFor();await page.waitForFunction(c=>{const img=document.querySelector(c);return img?.complete&&img.naturalWidth>0},cls)}
+ await page.locator('#homeCalendar .calendar-day.is-today').waitFor();
+ await page.locator('[data-cal-toggle]').click();
+ assert.equal(await page.locator('.annual-grid .calendar-month').count(),12,'Full Gregorian calendar');
+ await page.locator('[data-cal-kind="islamic"]').click();
+ assert.equal(await page.locator('.annual-grid .calendar-month').count(),12,'Full Hijri calendar');
+ await page.locator('[data-cal-toggle]').click();
+ assert.match(await page.locator('#siteClock').innerText(),/^\d{1,2}:\d{2}$/,'12 hour clock');
+ assert.equal(await page.locator('.home-links .feature').count(),3,'Three home tools');
+ await open('#plan');await page.locator('#planAdd').click();assert.match(await page.locator('.tool-card h3').innerText(),/١/);await page.reload();await page.locator('#planUndo').click();
+ await open('#qibla');await page.locator('#qiblaGPS').waitFor();assert.ok(await page.evaluate(()=>Math.abs(WorshipTools.bearing(24.7136,46.6753)-243.7)<3));
+ await open('#library');
+ assert.equal(await page.locator('.surah-card').count(),114,'114 surahs visible in dedicated index');
+
  await page.locator('#mainSearch').fill('الرحمن');
  await page.locator('.search-suggestions:not([hidden])').waitFor();
  assert.ok((await page.locator('.search-suggestion').count())>0,'Local Quran search suggestions');
+ await page.locator('#mainSearch').fill('قل');
+ await page.locator('.search-suggestion mark').first().waitFor();
+ assert.equal(await page.locator('.search-suggestion mark').evaluateAll(nodes=>nodes.some(n=>/^\p{M}/u.test(n.textContent)||/^\p{M}/u.test(n.nextSibling?.textContent||''))),false,'Never split Arabic marks across search highlights');
+ await page.locator('#mainSearch').fill('٢:٢٥٥');
+ await page.locator('.search-suggestion[data-open="2:255"]').waitFor();
  await page.locator('#mainSearch').fill('2:255');
  await page.locator('.search-suggestion[data-open="2:255"]').waitFor();
 
+ await page.locator('.search-suggestion[data-open="2:255"]').click();
+ await page.locator('#ayah-2-255.verse-found').waitFor();
+ await page.evaluate(()=>W.followAudio(W.state.flat.find(v=>v.s===2&&v.id===256)));
+ await page.locator('#ayah-2-256.verse-playing').waitFor();
+ assert.equal(await page.locator('#ayah-2-255.verse-found').count(),1,'Search highlight stays separate');
+ await page.evaluate(()=>W.followAudio(null));
+ assert.equal(await page.locator('.verse-playing').count(),0);
+ await page.locator('#ayah-2-255').click();
+ await page.evaluate(()=>localStorage.removeItem('wird9:tafsir:2:255'));
+ assert.equal(await page.evaluate(()=>W.state.selected?.a),255,'Selected verse must be 255');
+ await page.locator('#studyTafsir').click();
+ await page.locator('#studyPanel').filter({hasText:'TEST FIXTURE ONLY'}).waitFor();
+ assert.equal(tafsirRequests,1,'Tafsir fetched for selected verse');
+ await page.locator('#studyAsbab').click();
+ assert.match(await page.locator('#studyPanel').innerText(),/لم تُضف رواية موثقة/);
+ await page.locator('#drawerHome').click();
+ await page.locator('#drawerClose').click();
+ await open('#rotation');await page.locator('.rotation-item').first().waitFor();assert.match(await page.locator('.rotation-item').first().innerText(),/٢٥٥/);
+ await ctx.unroute('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255');
+ await open('#settings');
+
+ await page.locator('#prayerCity').fill('الخرج');
+ await page.locator('#prayerManual').click();
+ await open('#prayer');
+ await page.locator('.prayer-hour strong').first().waitFor();
+ assert.equal(await page.locator('.prayer-row').count(),6,'Prayer time fixture rows');
+ assert.equal(await page.locator('.prayer-hour strong').nth(3).innerText(),'3:00','12-hour Asr display');
+ assert.equal(await page.locator('.prayer-hour small').nth(3).innerText(),'م');
+ await ctx.unroute('https://api.aladhan.com/v1/timingsByCity/**');
  await open('#quran/3/1');
+ await page.locator('#modeSelect').selectOption('plain');
  await page.locator('.plain-reader').waitFor();
  assert.equal(await page.locator('.plain-verse').count(),200,'Al Imran must contain 200 verses');
  assert.equal(await page.locator('.plain-basmala').count(),1,'Basmala separate and complete');
@@ -49,6 +133,16 @@ try{
  assert.doesNotMatch(await page.locator('.quran-text').innerText(),/[\uE000-\uF8FF]/u,'No PUA codes in page reader');
  await page.locator('#modeSelect').selectOption('verses');
  assert.equal(await page.locator('.verse-card').count(),200,'Verse cards complete');
+ await open('#quran/1/1');
+ await page.locator('#modeSelect').selectOption('mushaf');
+ await page.locator('.quran-text[data-line-layout="source-aligned"]').waitFor();
+ assert.equal(await page.locator('.printed-marker').count(),7,'Seven canonical verse markers');
+ assert.equal(await page.locator('.printed-line').count(),7,'Seven Fatiha text lines from source layout');
+ assert.equal(await page.locator('.quran-page img').count(),0,'Reader is actual text, never a page image');
+ await page.waitForFunction(()=>document.querySelector('.quran-text')?.dataset.fit==='complete');
+ assert.ok(await page.locator('.printed-line').evaluateAll(ls=>ls.every(l=>l.scrollWidth<=l.clientWidth+2)),'All lines fit without wrapping');
+ await page.locator('#ayah-1-1').click();await page.locator('#drawerHome').waitFor();await page.locator('#drawerClose').click();
+ await page.locator('#modeSelect').selectOption('plain');
 
  await open('#adhkar');
  await page.locator('.dhikr-card').first().waitFor();
@@ -57,6 +151,7 @@ try{
  await page.locator('#hisnSearch').fill('الصباح');
  await page.waitForTimeout(500);
  assert.ok((await page.locator('.chapter-button').count())>=1,'Hisn search');
+ await page.locator('#hisnSearch').fill('zzzzzz-not-found');await page.waitForTimeout(350);assert.equal(await page.locator('.dhikr-card').count(),0,'No unrelated chapter on empty result');
 
  await open('#tasbih');
  await page.locator('[data-tasbih-add]').click();
@@ -72,13 +167,18 @@ try{
  await page.locator('#readerSelect').waitFor();
  const readers=await page.locator('#readerSelect option').allTextContents();
  for(const reader of ['ياسر الدوسري','خالد الجليل','بندر بليله'])assert.ok(readers.some(x=>x.includes(reader)),'Missing curated reciter: '+reader);
- assert.ok(readers.length>=25,'Reciter catalog includes ayah and surah readers');
+ assert.equal(readers.length,21,'Exact requested reciter allowlist');
+ assert.ok(!readers.some(n=>/الحصري|المنشاوي|عبدالباسط|فارس عباد|إسلام صبحي/.test(n)),'Unrequested reciters excluded');
  assert.equal(await page.locator('#readerSelect').inputValue(),'ar.sudais','Default Sudais reader');
- const extra=await page.locator('#readerSelect option').evaluateAll(nodes=>nodes.find(x=>x.textContent.includes('ياسر الدوسري'))?.value);
+ const extra=await page.locator('#readerSelect option').evaluateAll(nodes=>nodes.find(x=>x.textContent.includes('محمد اللحيدان'))?.value);
  await page.locator('#readerSelect').selectOption(extra);
+ await page.reload();await page.locator('#readerSelect').waitFor();assert.equal(await page.locator('#readerSelect').inputValue(),extra,'Saved extra reciter survives reload');
  await page.locator('[data-audiomode="surah"]').waitFor();
  assert.equal(await page.locator('[data-audiomode="one"]').count(),0,'Whole-surah recorder must not promise single ayah playback');
  assert.equal(await page.locator('#audioAyah').count(),0,'No impossible seek-to-ayah for full-surah audio');
+ assert.equal(await page.evaluate(()=>AudioEngine.start(2,255,'one')),false,'Surah-only reciter must never substitute full-surah audio');
+ assert.equal(await page.evaluate(()=>AudioEngine.start(2,255,'surah')),false,'Cannot seek without alignment data');
+ assert.equal(await page.evaluate(()=>AudioEngine.start(1,1,'one')),false,'Even first ayah cannot be replaced with full surah');
  // First verify optional surah-level download from the official catalog.
  await page.route('https://cdn.mp3quran.net/audio/**',route=>route.fulfill({status:200,headers:{'Content-Type':'audio/mpeg','Access-Control-Allow-Origin':'*'},body:Buffer.alloc(14000,41)}));
  await page.locator('#audioSurah').selectOption('1');
@@ -101,19 +201,34 @@ try{
  await page.unroute('https://everyayah.com/data/**');
 
 
- await open('#settings');await page.locator('#settingsFont').waitFor();
+ await open('#settings');await page.locator('#settingsFont').waitFor();await page.locator('#saveOffline').waitFor();
  await page.locator('#settingsMode').selectOption('plain');
- await open('#sources');await page.locator('.sources-grid a').first().waitFor();
+ await open('#fatwa');await page.locator('.fatwa-card').first().waitFor();assert.equal(await page.locator('.fatwa-card').count(),25);await page.locator('#fatwaScholar').selectOption('ابن عثيمين');assert.equal(await page.locator('.fatwa-card').count(),9);await page.locator('#fatwaSearch').fill('zzzz-no-result');assert.equal(await page.locator('.fatwa-card').count(),0);
+ await open('#adhkar');await page.locator('[data-devotion="riyadh"]').click();assert.equal(await page.locator('[data-extra]').count(),6);
+ await open('#sources');await page.locator('.sources-grid a').first().waitFor();await page.locator('#extraSources').waitFor();assert.equal(await page.locator('#studySources').count(),1);assert.equal(await page.locator('#rotationSources').count(),1);assert.match(await page.locator('.footer-credit').innerText(),/هزاع الهزاع/);
+ // Full offline package test: actual local page JSON, explicit external fixtures (not real prayer or tafsir content).
+ const q=JSON.parse(fs.readFileSync(path.join(ROOT,'data/quran.json'),'utf8'));
+ await ctx.route('https://quranenc.com/api/v1/translation/sura/arabic_moyassar/**',route=>{const s=Number(new URL(route.request().url()).pathname.split('/').pop());return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:q[s-1].verses.map(v=>({sura:String(s),aya:String(v.id),translation:'TEST FIXTURE ONLY '+s+':'+v.id,footnotes:''}))}})});
+ await ctx.route('https://api.aladhan.com/v1/calendarByCity/**',route=>{const u=new URL(route.request().url()),[y,m]=u.pathname.split('/').slice(-2).map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:Array.from({length:days},(_,i)=>({date:{gregorian:{date:String(i+1).padStart(2,'0')+'-'+String(m).padStart(2,'0')+'-'+y}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}))}})});
+ await open('#settings');await page.locator('#saveOffline').click();
+ await page.waitForFunction(()=>document.querySelector('#offlineProgressText')?.textContent.includes('اكتمل حفظ هذه البيانات'),null,{timeout:150000});
+ const counts=await page.evaluate(async()=>Promise.all(['quran-page-layout-v1','quran-tafsir-moyassar-v1','quran-prayer-calendar-v1'].map(async n=>(await(await caches.open(n)).keys()).length)));
+ assert.deepEqual(counts,[604,114,12],'Full offline package cache inventory');
+ await page.locator('#settingsMode').selectOption('mushaf');
  await open('#home');await page.evaluate(async()=>navigator.serviceWorker.ready);
  await ctx.setOffline(true);
  await page.reload({waitUntil:'domcontentloaded'});
- await page.locator('.surah-card').first().waitFor({timeout:15000});
+ await page.locator('.home-layout').waitFor({timeout:15000});await open('#library');await page.locator('.surah-card').first().waitFor();
+ await open('#quran/114/1');await page.locator('.quran-text[data-line-layout="source-aligned"]').waitFor();assert.ok(await page.locator('.printed-line').count()>0,'Previously unvisited page uses saved line data');
+ await page.locator('#ayah-114-1').click();await page.locator('#studyTafsir').click();await page.waitForFunction(()=>document.querySelector('#studyPanel')?.textContent.includes('TEST FIXTURE ONLY 114:1'));await page.locator('#drawerClose').click();
+ const futureSaved=await page.evaluate(async()=>{const [d,m,y]=CalendarView.todayKey().split('-').map(Number),n=new Date(Date.UTC(y,m,1)),key='01-'+String(n.getUTCMonth()+1).padStart(2,'0')+'-'+n.getUTCFullYear();return Boolean(await PrayerView.savedDay(PrayerView.currentPreference(),key))});assert.equal(futureSaved,true,'Next month prayer schedule available offline');
  await open('#quran/3/1');
  await page.locator('#modeSelect').waitFor();
  await page.locator('#modeSelect').selectOption('plain');
  await page.locator('.plain-reader').waitFor();
  assert.equal(await page.locator('.plain-verse').count(),200,'Offline Quran complete');
  await open('#adhkar');await page.locator('.dhikr-card').first().waitFor();
+ await open('#fatwa');assert.equal(await page.locator('.fatwa-card').count(),25,'Fatwa index available offline');
  await ctx.setOffline(false);
 
  for(const width of [320,375,390,430,768,1280]){
@@ -123,5 +238,5 @@ try{
   assert.ok(layout.full<=layout.inner+3,'Global horizontal overflow at width '+width);
  }
  assert.deepEqual(errors,[],'No uncaught JavaScript errors');
- console.log('PASS: Quran safe Unicode 200 ayahs, PUA blocked, adhkar, daily tasbih, 26+ reciters, search, offline, responsive');
+ console.log('PASS: Quran safe Unicode 200 ayahs, PUA blocked, adhkar, daily tasbih, 21 requested reciters, search, offline, responsive');
 }finally{await browser.close();server.close()}

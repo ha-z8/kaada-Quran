@@ -1,0 +1,2 @@
+# Original platform identity
+The supplied originals were processed without resampling or redrawing. Colored emblem: exterior near-white background removed while enclosed white artwork remains. Monochrome emblem and calligraphy: black ink with alpha derived from luminance. Web originals are 1503 × 1536, 1503 × 1536 and 1536 × 384. Transparent 192 and 512 px app icons. Git blob hashes match local files. No Quran content changed.
