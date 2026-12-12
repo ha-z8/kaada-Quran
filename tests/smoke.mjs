@@ -19,7 +19,12 @@ page.on('pageerror',e=>errors.push(e.message));
 const BASE='http://127.0.0.1:39393';
 const open=async hash=>{await page.goto(BASE+'/'+(hash||''),{waitUntil:'domcontentloaded'});await page.locator('#content:not(:has(.loading))').waitFor({timeout:20000})};
 try{
+ // Register external fixtures before service worker activation, and verify the requested verse.
+ let tafsirRequests=0;
+ await ctx.route('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255',route=>{tafsirRequests++;return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:{sura:'2',aya:'255',translation:'TEST FIXTURE ONLY',footnotes:''}}})});
+ await ctx.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{const date=new URL(route.request().url()).pathname.split('/').pop();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}})});
  await open('');
+ await page.locator('.prayer-row').first().waitFor();
  await page.locator('.surah-card').first().waitFor();
  await page.locator('#homePrayer #prayerTimes').waitFor();
  assert.equal(await page.locator('#homePrayer #prayerCity').count(),0,'Location controls belong in settings');
@@ -50,23 +55,25 @@ try{
  await page.evaluate(()=>W.followAudio(null));
  assert.equal(await page.locator('.verse-playing').count(),0);
  await page.locator('#ayah-2-255').click();
- await page.route('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255',route=>route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:{sura:'2',aya:'255',translation:'TEST FIXTURE ONLY',footnotes:''}}}));
+ await page.evaluate(()=>localStorage.removeItem('wird9:tafsir:2:255'));
+ assert.equal(await page.evaluate(()=>W.state.selected?.a),255,'Selected verse must be 255');
  await page.locator('#studyTafsir').click();
  await page.locator('#studyPanel').filter({hasText:'TEST FIXTURE ONLY'}).waitFor();
+ assert.equal(tafsirRequests,1,'Tafsir fetched for selected verse');
  await page.locator('#studyAsbab').click();
  assert.match(await page.locator('#studyPanel').innerText(),/لم تُضف رواية موثقة/);
  await page.locator('#drawerClose').click();
- await page.unroute('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255');
+ await ctx.unroute('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255');
  await open('#settings');
- await page.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{const date=new URL(route.request().url()).pathname.split('/').pop();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}})});
- await page.locator('#prayerCity').fill('الرياض');
+
+ await page.locator('#prayerCity').fill('الخرج');
  await page.locator('#prayerManual').click();
  await open('#prayer');
  await page.locator('.prayer-row').first().waitFor();
  assert.equal(await page.locator('.prayer-row').count(),6,'Prayer time fixture rows');
  assert.equal(await page.locator('.prayer-hour strong').nth(3).innerText(),'3:00','12-hour Asr display');
  assert.equal(await page.locator('.prayer-hour small').nth(3).innerText(),'م');
- await page.unroute('https://api.aladhan.com/v1/timingsByCity/**');
+ await ctx.unroute('https://api.aladhan.com/v1/timingsByCity/**');
  await open('#quran/3/1');
  await page.locator('.plain-reader').waitFor();
  assert.equal(await page.locator('.plain-verse').count(),200,'Al Imran must contain 200 verses');
@@ -87,6 +94,12 @@ try{
  assert.doesNotMatch(await page.locator('.quran-text').innerText(),/[\uE000-\uF8FF]/u,'No PUA codes in page reader');
  await page.locator('#modeSelect').selectOption('verses');
  assert.equal(await page.locator('.verse-card').count(),200,'Verse cards complete');
+ await open('#quran/1/1');
+ await page.locator('#modeSelect').selectOption('mushaf');
+ await page.locator('.quran-text[data-line-layout="source-aligned"]').waitFor();
+ assert.equal(await page.locator('.printed-marker').count(),7,'Seven canonical verse markers');
+ assert.equal(await page.locator('.printed-line').count(),7,'Seven Fatiha text lines from source layout');
+ await page.locator('#modeSelect').selectOption('plain');
 
  await open('#adhkar');
  await page.locator('.dhikr-card').first().waitFor();

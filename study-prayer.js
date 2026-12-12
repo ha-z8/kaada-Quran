@@ -50,7 +50,7 @@ const DailyDevotion=(()=>{
  const entries=[
  {text:'سُبْحَانَ اللَّهِ الْعَظِيمِ، سُبْحَانَ اللَّهِ وَبِحَمْدِهِ',ref:'صحيح البخاري 6406',url:'https://sunnah.com/bukhari:6406',book:'البخاري'},
  {text:'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى',ref:'صحيح مسلم 2721',url:'https://sunnah.com/muslim:2721a',book:'مسلم'},
- {text:'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ',ref:'البقرة: 201 (دعاء من القرآن)',url:'#quran/2/201',book:'القرآن'}
+ {text:'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ',ref:'البقرة: 201 (جزء من الآية)',url:'#quran/2/201',book:'القرآن'}
  ];
  let index=0;
  function render(){const node=document.getElementById('dailyDevotion');if(!node)return;const row=entries[index%entries.length];node.innerHTML='<span class="overline">ذكر ودعاء</span><p>'+row.text+'</p><div><a href="'+row.url+'">'+row.ref+'</a><button class="btn small" id="nextDevotion">التالي ←</button></div>';document.getElementById('nextDevotion').onclick=()=>{index++;render()}}
