@@ -44,6 +44,9 @@ try{
  await page.locator('#mainSearch').fill('الرحمن');
  await page.locator('.search-suggestions:not([hidden])').waitFor();
  assert.ok((await page.locator('.search-suggestion').count())>0,'Local Quran search suggestions');
+ await page.locator('#mainSearch').fill('قل');
+ await page.locator('.search-suggestion mark').first().waitFor();
+ assert.equal(await page.locator('.search-suggestion mark').evaluateAll(nodes=>nodes.some(n=>/^\p{M}/u.test(n.textContent)||/^\p{M}/u.test(n.nextSibling?.textContent||''))),false,'Never split Arabic marks across search highlights');
  await page.locator('#mainSearch').fill('2:255');
  await page.locator('.search-suggestion[data-open="2:255"]').waitFor();
 
@@ -123,13 +126,17 @@ try{
  await page.locator('#readerSelect').waitFor();
  const readers=await page.locator('#readerSelect option').allTextContents();
  for(const reader of ['ياسر الدوسري','خالد الجليل','بندر بليله'])assert.ok(readers.some(x=>x.includes(reader)),'Missing curated reciter: '+reader);
- assert.ok(readers.length>=25,'Reciter catalog includes ayah and surah readers');
+ assert.equal(readers.length,21,'Exact requested reciter allowlist');
+ assert.ok(!readers.some(n=>/الحصري|المنشاوي|عبدالباسط|فارس عباد|إسلام صبحي/.test(n)),'Unrequested reciters excluded');
  assert.equal(await page.locator('#readerSelect').inputValue(),'ar.sudais','Default Sudais reader');
- const extra=await page.locator('#readerSelect option').evaluateAll(nodes=>nodes.find(x=>x.textContent.includes('ياسر الدوسري'))?.value);
+ const extra=await page.locator('#readerSelect option').evaluateAll(nodes=>nodes.find(x=>x.textContent.includes('خالد الجليل'))?.value);
  await page.locator('#readerSelect').selectOption(extra);
  await page.locator('[data-audiomode="surah"]').waitFor();
  assert.equal(await page.locator('[data-audiomode="one"]').count(),0,'Whole-surah recorder must not promise single ayah playback');
  assert.equal(await page.locator('#audioAyah').count(),0,'No impossible seek-to-ayah for full-surah audio');
+ assert.equal(await page.evaluate(()=>AudioEngine.start(2,255,'one')),false,'Surah-only reciter must never substitute full-surah audio');
+ assert.equal(await page.evaluate(()=>AudioEngine.start(2,255,'surah')),false,'Cannot seek without alignment data');
+ assert.equal(await page.evaluate(()=>AudioEngine.start(1,1,'one')),false,'Even first ayah cannot be replaced with full surah');
  // First verify optional surah-level download from the official catalog.
  await page.route('https://cdn.mp3quran.net/audio/**',route=>route.fulfill({status:200,headers:{'Content-Type':'audio/mpeg','Access-Control-Allow-Origin':'*'},body:Buffer.alloc(14000,41)}));
  await page.locator('#audioSurah').selectOption('1');
@@ -174,5 +181,5 @@ try{
   assert.ok(layout.full<=layout.inner+3,'Global horizontal overflow at width '+width);
  }
  assert.deepEqual(errors,[],'No uncaught JavaScript errors');
- console.log('PASS: Quran safe Unicode 200 ayahs, PUA blocked, adhkar, daily tasbih, 26+ reciters, search, offline, responsive');
+ console.log('PASS: Quran safe Unicode 200 ayahs, PUA blocked, adhkar, daily tasbih, 21 requested reciters, search, offline, responsive');
 }finally{await browser.close();server.close()}

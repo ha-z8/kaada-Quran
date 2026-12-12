@@ -52,5 +52,7 @@ jobs:
           NODE
       - name: Verify offline and desktop assets
         run: node tests/desktop-assets.mjs
+      - name: Audit Quran font containers and text
+        run: node tests/font-audit.mjs
       - name: Audit every Quran ayah and every QCF word / marker
         run: node tests/quran-integrity.mjs

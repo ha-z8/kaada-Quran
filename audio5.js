@@ -3,23 +3,103 @@ window.AudioEngine=(()=>{
 const BASE='https://cdn.islamic.network/quran/audio/';
 const STORE='wird-audio-v5';
 const RECITERS=[
-{id:'ar.sudais',name:'عبدالرحمن السديس',rate:192,folder:'Abdurrahmaan_As-Sudais_192kbps'},
-{id:'ar.alafasy',name:'مشاري راشد العفاسي',rate:128,folder:'Alafasy_128kbps'},
-{id:'ar.husary',name:'محمود خليل الحصري',rate:128,folder:'Husary_128kbps'},
-{id:'ar.minshawi',name:'محمد صديق المنشاوي',rate:128,folder:'Minshawy_Murattal_128kbps'},
-{id:'ar.shuraim',name:'سعود الشريم',rate:128,folder:'Saood_ash-Shuraym_128kbps'},
-{id:'ar.abdulbasit',name:'عبدالباسط عبدالصمد',rate:192,folder:'Abdul_Basit_Murattal_192kbps'},
-{id:'ar.ajamy',name:'أحمد العجمي',rate:128,folder:'Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com'},
-{id:'ar.hudhaify',name:'علي الحذيفي',rate:128,folder:'Hudhaify_128kbps'},
-{id:'ar.muhammadayoub',name:'محمد أيوب',rate:128,folder:'Muhammad_Ayyoub_128kbps'},
-{id:'ar.muhammadjibreel',name:'محمد جبريل',rate:128,folder:'Muhammad_Jibreel_128kbps'},
-{id:'ar.minshawimujawwad',name:'المنشاوي — مجود',rate:64,folder:'Minshawy_Mujawwad_64kbps'},
-{id:'ar.abdulbasitmujawwad',name:'عبدالباسط — مجود',rate:192,folder:'Abdul_Basit_Mujawwad_128kbps'}
+  {
+    "id": "ar.sudais",
+    "name": "عبدالرحمن السديس",
+    "rate": 192,
+    "folder": "Abdurrahmaan_As-Sudais_192kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "ar.alafasy",
+    "name": "مشاري راشد العفاسي",
+    "rate": 128,
+    "folder": "Alafasy_128kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "ar.shuraim",
+    "name": "سعود الشريم",
+    "rate": 128,
+    "folder": "Saood_ash-Shuraym_128kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "ar.ajamy",
+    "name": "أحمد العجمي",
+    "rate": 128,
+    "folder": "Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net",
+    "type": "ayah"
+  },
+  {
+    "id": "ar.hudhaify",
+    "name": "علي الحذيفي",
+    "rate": 128,
+    "folder": "Hudhaify_128kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "ar.muhammadayoub",
+    "name": "محمد أيوب",
+    "rate": 128,
+    "folder": "Muhammad_Ayyoub_128kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "ar.muhammadjibreel",
+    "name": "محمد جبريل",
+    "rate": 128,
+    "folder": "Muhammad_Jibreel_128kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "mp3quran-92",
+    "name": "ياسر الدوسري",
+    "rate": 128,
+    "folder": "Yasser_Ad-Dussary_128kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "mp3quran-102",
+    "name": "ماهر المعيقلي",
+    "rate": 128,
+    "folder": "MaherAlMuaiqly128kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "mp3quran-30",
+    "name": "سعد الغامدي",
+    "rate": 40,
+    "folder": "Ghamadi_40kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "mp3quran-86",
+    "name": "ناصر القطامي",
+    "rate": 128,
+    "folder": "Nasser_Alqatami_128kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "mp3quran-62",
+    "name": "عبدالله الجهني",
+    "rate": 128,
+    "folder": "Abdullaah_3awwaad_Al-Juhaynee_128kbps",
+    "type": "ayah"
+  },
+  {
+    "id": "mp3quran-76",
+    "name": "علي جابر",
+    "rate": 64,
+    "folder": "Ali_Jaber_64kbps",
+    "type": "ayah"
+  }
 ];
+const EXTRA_ALLOW=new Set(["mp3quran-20","mp3quran-217","mp3quran-221","mp3quran-107","mp3quran-137","mp3quran-21136","mp3quran-243","mp3quran-254"]);
 function setExtras(list){
  if(!Array.isArray(list))return;
  for(const raw of list){
-  if(!raw||!/^mp3quran-\d+$/.test(raw.id)||!/^https:\/\//.test(raw.server)||!Array.isArray(raw.chapters))continue;
+  if(!raw||!EXTRA_ALLOW.has(raw.id)||!/^mp3quran-\d+$/.test(raw.id)||!/^https:\/\//.test(raw.server)||!Array.isArray(raw.chapters))continue;
   if(RECITERS.some(r=>r.id===raw.id))continue;
   RECITERS.push({id:raw.id,name:String(raw.name),type:'surah',server:raw.server,chapters:raw.chapters.filter(n=>Number.isInteger(n)&&n>=1&&n<=114)});
  }
@@ -32,7 +112,7 @@ const settings=()=>window.W;
 const reciter=()=>RECITERS.find(r=>r.id===settings()?.state.reciter)||RECITERS[0];
 const localFile=(r,v)=>'./offline-audio/'+r.folder+'/'+String(v.s).padStart(3,'0')+String(v.id).padStart(3,'0')+'.mp3';
 const fileURL=(r,v,rate=r.rate)=>r.folder?'https://everyayah.com/data/'+r.folder+'/'+String(v.s).padStart(3,'0')+String(v.id).padStart(3,'0')+'.mp3':BASE+rate+'/'+r.id+'/'+v.global+'.mp3';
-const opts=()=>RECITERS.map(r=>'<option value="'+r.id+'" '+(reciter().id===r.id?'selected':'')+'>'+r.name+'</option>').join('');
+const opts=()=>RECITERS.map(r=>'<option value="'+r.id+'" '+(reciter().id===r.id?'selected':'')+'>'+r.name+(r.type==='surah'?' — سورة كاملة':' — آية بآية')+'</option>').join('');
 function revoke(){if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null}}
 async function cached(url){if(!('caches'in window))return null;try{const cache=await caches.open(STORE),response=await cache.match(url);if(!response||response.type==='opaque')return null;const b=await response.blob();return b.size>300?URL.createObjectURL(b):null}catch{return null}}
 function status(title,desc){el('dockTitle').textContent=title;el('dockStatus').textContent=desc}
@@ -43,6 +123,7 @@ async function playAt(index){
  status('سورة '+w.state.quran[v.s-1].name+' · الآية '+w.num(v.id),'جارٍ تجهيز التلاوة…');
  const r=reciter();
  if(r.type==='surah'){
+  if(mode==='one'||v.id!==1){status('التلاوة المحددة غير متاحة','هذا القارئ متاح بالسورة كاملة فقط');return}
   const url=surahURL(r,v.s);
   if(!url){status('لا توجد هذه السورة بصوت '+r.name,'اختر قارئًا آخر');return}
   const saved=await cached(url);
@@ -70,9 +151,9 @@ async function playAt(index){
   if(!navigator.onLine){status('صوت غير متوفر دون إنترنت','نزّل هذه السورة أولًا بصوت القارئ المحدد');return}
   player.src=fileURL(r,v);status('سورة '+w.state.quran[v.s-1].name+' · الآية '+w.num(v.id),'القارئ '+r.name+' · بث عبر الإنترنت');
  }
- player.playbackRate=speed;try{await player.play();if(request===token)el('dockToggle').textContent='❚❚'}catch{if(request===token){el('dockToggle').textContent='▶';el('dockStatus').textContent='اضغط ▶ لبدء الاستماع'}}
+ player.playbackRate=speed;player.volume=Math.min(1,Math.max(0,volume));try{await player.play();if(request===token)el('dockToggle').textContent='❚❚'}catch{if(request===token){el('dockToggle').textContent='▶';el('dockStatus').textContent='اضغط ▶ لبدء الاستماع'}}
 }
-function start(s,a,how){const w=settings();if(!w)return;if(reciter().type==='surah'&&Number(a)>1)w.toast('هذا القارئ متاح بسورة كاملة؛ تبدأ التلاوة من أول السورة.');const index=w.state.flat.findIndex(v=>v.s===Number(s)&&v.id===Number(a));if(index<0)return;mode=how;repeatDone=0;w.closeDrawer();playAt(index)}
+function start(s,a,how){const w=settings();if(!w)return false;const r=reciter();if(r.type==='surah'&&(how==='one'||Number(a)!==1)){w.toast('هذا القارئ لا يدعم تشغيل آية محددة. اختر قارئًا يدعم آية بآية.');return false}if(r.type==='surah'&&!surahURL(r,s)){w.toast('هذه السورة غير متاحة لهذا القارئ');return false}const index=w.state.flat.findIndex(v=>v.s===Number(s)&&v.id===Number(a));if(index<0)return false;mode=how;repeatDone=0;w.closeDrawer();playAt(index);return true}
 function next(delta=1,manual=false){
  if(reciter().type==='surah'){
   const w=settings(),currentTrack=w.state.flat[current];
@@ -89,7 +170,7 @@ function next(delta=1,manual=false){
  }
 if(!manual&&(repeat===0||repeatDone+1<repeat)){repeatDone++;const a=el('audioElement');a.currentTime=0;a.play().catch(()=>{});return}repeatDone=0;const w=settings(),v=w.state.flat[current],n=w.state.flat[current+delta];if(!n||!v||(!manual&&(mode==='one'||mode==='surah'&&n.s!==v.s))){stop();return}playAt(current+delta);}
 function stop(){settings()?.followAudio(null);token++;repeatDone=0;current=-1;el('audioElement').pause();el('audioElement').removeAttribute('src');el('audioElement').load();revoke();el('dock').hidden=true}
-function changeReciter(id){if(!RECITERS.some(r=>r.id===id))return;const w=settings();w.state.reciter=id;w.save('reciter',id);if(current>=0)playAt(current);else w.render()}
+function changeReciter(id){if(!RECITERS.some(r=>r.id===id))return;const w=settings();w.state.reciter=id;w.save('reciter',id);if(current>=0)stop();w.render();if(!el('verseDrawer').hidden)w.updateDrawerAudio()}
 async function download(s){
  if(downloading)return;
  const w=settings(),r=reciter(),tracks=w.state.flat.filter(v=>v.s===Number(s));

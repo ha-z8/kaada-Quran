@@ -1,0 +1,4 @@
+import fs from 'node:fs';import assert from 'node:assert/strict';import crypto from 'node:crypto';
+const files=['kfg-naskh.woff2','kfg-hafs.woff2','kfg-digital-v2.woff2'];for(const file of files){const data=fs.readFileSync('fonts/'+file);assert.equal(data.subarray(0,4).toString(),'wOF2',file+' signature');assert.ok(data.length>1000,file+' empty');console.log(file,data.length,crypto.createHash('sha256').update(data).digest('hex'))}
+const q=JSON.parse(fs.readFileSync('data/quran.json','utf8'));assert.equal(q.reduce((n,s)=>n+s.verses.length,0),6236);for(const s of q)for(const v of s.verses)assert.doesNotMatch(v.text,/[\u25cc\ufffd\ue000-\uf8ff]/u,'Canonical text has invalid glyph '+s.id+':'+v.id);
+console.log('Canonical text and WOFF2 containers audited; visual shaping requires browser inspection.');

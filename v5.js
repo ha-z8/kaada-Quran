@@ -7,7 +7,7 @@ const dayKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()
 function get(k,defaultValue){for(const name of ['wird5:'+k,'wird4:'+k])try{const raw=localStorage.getItem(name);if(raw!==null)return JSON.parse(raw)}catch{}return defaultValue}
 function save(k,v){try{localStorage.setItem('wird5:'+k,JSON.stringify(v))}catch{}}
 const state={quran:[],hisn:[],flat:[],pages:[],qcfIndex:null,view:'home',surah:1,ayah:1,page:1,chapter:0,hisnFilter:'all',hisnSearch:'',mode:(()=>{const saved=get('mode','plain');return ['mushaf','plain','verses'].includes(saved)?saved:'plain'})(),font:(()=>{const f=get('font','Naskh');return f==='Naskh'?f:'Naskh'})(),size:get('size',32),dark:get('dark',false),marks:get('marks',[]),last:get('last',{s:1,a:1}),fav:get('fav',[]),counts:get('counts-day-'+dayKey(),{}),reciter:get('reciter','ar.sudais'),selected:null,search:'',searchTarget:null,playing:null};
-if(!AudioEngine.RECITERS.some(r=>r.id===state.reciter))state.reciter='ar.sudais';
+if(!AudioEngine.RECITERS.some(r=>r.id===state.reciter)){state.reciter='ar.sudais';save('reciter',state.reciter);}
 let toastTimeout;
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').hidden=true,3200)}
 const surah=s=>state.quran[Number(s)-1];
@@ -86,15 +86,12 @@ function qSearch(q,max=100){
  return found.sort((a,b)=>a.rank-b.rank||a.s-b.s||(a.id||0)-(b.id||0)).slice(0,max);
 }
 function qHighlight(text,q){
- const terms=norm(q).split(' ').filter(Boolean);if(!terms.length)return esc(text);
- const original=[...String(text)],map=[],chars=[];
- original.forEach((char,i)=>{const normalized=norm(char);for(const ch of normalized){chars.push(ch);map.push(i)}});
- const normalized=chars.join(''),hit=new Set();
- for(const term of terms){let p=0;while((p=normalized.indexOf(term,p))!==-1){for(let i=map[p];i<=map[p+term.length-1];i++)hit.add(i);p+=term.length}}
- let output='',marked=false;
- original.forEach((ch,i)=>{if(hit.has(i)&&!marked){output+='<mark>';marked=true}if(!hit.has(i)&&marked){output+='</mark>';marked=false}output+=esc(ch)});
- return output+(marked?'</mark>':'');
+ const terms=norm(q).split(' ').filter(Boolean);
+ // Do not split Arabic joining letters or combining marks across DOM elements.
+ return String(text).split(/(\s+)/u).map(word=>terms.some(term=>norm(word).includes(term))?'<mark>'+esc(word)+'</mark>':esc(word)).join('');
 }
+function safeSnippet(text,limit=140){const value=String(text);if(value.length<=limit)return value;const end=value.lastIndexOf(' ',limit);return end>0?value.slice(0,end)+'…':value}
+
 function qSearchBar(){
  return '<div class="smart-search"><div class="smart-search-field"><span class="smart-search-symbol" aria-hidden="true">⌕</span><input id="mainSearch" type="search" class="input" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="searchSuggestions" autocomplete="off" placeholder="ابحث عن آية، كلمة، سورة، أو اكتب 2:255" value="'+esc(state.search)+'"><button type="button" id="searchButton" class="btn primary">بحث</button></div><div class="search-suggestions" id="searchSuggestions" role="listbox" hidden></div></div>';
 }
@@ -102,7 +99,7 @@ function qSuggestions(){
  const field=$('mainSearch'),list=$('searchSuggestions');if(!field||!list)return;
  state.search=field.value;const q=field.value.trim();if(!q){list.hidden=true;field.setAttribute('aria-expanded','false');return}
  const hits=qSearch(q,8);
- list.innerHTML='<div class="search-suggestion-header">نتائج مقترحة <span>'+num(hits.length)+'</span></div>'+hits.map(v=>v.type==='surah'?'<button type="button" class="search-suggestion" role="option" data-surah="'+v.s+'"><span class="result-kind">سورة</span><span><b>'+qHighlight(v.name,q)+'</b><small>الانتقال إلى السورة</small></span><span class="result-arrow">←</span></button>':'<button type="button" class="search-suggestion" role="option" data-open="'+v.s+':'+v.id+'"><span class="result-kind">آية '+num(v.id)+'</span><span><b>سورة '+esc(surah(v.s).name)+'</b><small>'+qHighlight(basmala(v).text.slice(0,140),q)+'</small></span><span class="result-arrow">←</span></button>').join('')+(!hits.length?'<div class="search-empty">لم نجد نتائج، جرّب كلمة أقصر.</div>':'')+'<button id="searchAll" type="button" class="search-all">عرض جميع نتائج البحث ←</button>';
+ list.innerHTML='<div class="search-suggestion-header">نتائج مقترحة <span>'+num(hits.length)+'</span></div>'+hits.map(v=>v.type==='surah'?'<button type="button" class="search-suggestion" role="option" data-surah="'+v.s+'"><span class="result-kind">سورة</span><span><b>'+qHighlight(v.name,q)+'</b><small>الانتقال إلى السورة</small></span><span class="result-arrow">←</span></button>':'<button type="button" class="search-suggestion" role="option" data-open="'+v.s+':'+v.id+'"><span class="result-kind">آية '+num(v.id)+'</span><span><b>سورة '+esc(surah(v.s).name)+'</b><small>'+qHighlight(safeSnippet(basmala(v).text),q)+'</small></span><span class="result-arrow">←</span></button>').join('')+(!hits.length?'<div class="search-empty">لم نجد نتائج، جرّب كلمة أقصر.</div>':'')+'<button id="searchAll" type="button" class="search-all">عرض جميع نتائج البحث ←</button>';
  list.hidden=false;field.setAttribute('aria-expanded','true');
 }
 
@@ -242,7 +239,7 @@ function renderAudio(){
  const surahs=state.quran.map(s=>'<option value="'+s.id+'" '+(s.id===state.surah?'selected':'')+'>'+esc(s.name)+'</option>').join('');
  const playButtons=chapterOnly?'<button class="btn primary" data-audiomode="surah">▶ تشغيل السورة</button><button class="btn" data-audiomode="quran">▶ متابعة السور</button>':'<button class="btn primary" data-audiomode="one">▶ الآية فقط</button><button class="btn" data-audiomode="surah">▶ نهاية السورة</button><button class="btn" data-audiomode="quran">▶ نهاية القرآن</button>';
  const verseField=chapterOnly?'':'<label for="audioAyah">الآية</label><input class="input" id="audioAyah" type="number" min="1" max="'+surah(state.surah).verses.length+'" value="'+state.ayah+'">';
- $('content').innerHTML='<div class="section-head"><h2>التلاوات</h2><span>'+AudioEngine.RECITERS.length+' قارئًا</span></div><section class="audio-card"><div class="audio-fields"><label for="readerSelect">القارئ</label><select id="readerSelect">'+AudioEngine.opts()+'</select><label for="audioSurah">السورة</label><select id="audioSurah">'+surahs+'</select>'+verseField+'</div><p class="muted">'+(chapterOnly?'التسجيل بصوت '+esc(r.name)+' متاح كسورة كاملة من مكتبة MP3Quran.':'تسجيلات مستقلة لكل آية بصوت '+esc(r.name)+'.')+'</p><div class="chips">'+playButtons+'</div></section><section class="audio-card"><h2>الاستماع دون إنترنت</h2><div class="chips"><button class="btn primary" id="downloadSurah">↓ تنزيل السورة</button><button class="btn" id="cancelDownload" disabled>إيقاف</button><button class="btn" id="checkAudio">الملفات المحفوظة</button></div><div class="progressbar"><div id="downloadProgress"></div></div><p class="download-status" id="downloadStatus">'+(chapterOnly?'قد يمنع مصدر بعض التسجيلات التخزين في المتصفح.':'اختر السورة لتنزيل آياتها على جهازك.')+'</p></section><details class="audio-card audio-advanced"><summary>خيارات التشغيل</summary><div class="audio-fields"><label for="playbackSpeed">السرعة</label><select id="playbackSpeed">'+[[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']].map(([v,label])=>'<option value="'+v+'" '+(prefs.speed===v?'selected':'')+'>'+label+'</option>').join('')+'</select><label for="repeatCount">التكرار</label><select id="repeatCount">'+[[1,'مرة'],[3,'3 مرات'],[5,'5 مرات'],[0,'دائمًا']].map(([v,label])=>'<option value="'+v+'" '+(prefs.repeat===v?'selected':'')+'>'+label+'</option>').join('')+'</select><label for="playbackVolume">الصوت</label><input id="playbackVolume" type="range" min="0" max="1" step=".05" value="'+prefs.volume+'"></div></details>';
+ $('content').innerHTML='<div class="section-head"><h2>التلاوات</h2><span>'+AudioEngine.RECITERS.length+' قارئًا</span></div><section class="audio-card"><div class="audio-fields"><label for="readerSelect">القارئ</label><select id="readerSelect">'+AudioEngine.opts()+'</select><label for="audioSurah">السورة</label><select id="audioSurah">'+surahs+'</select>'+verseField+'</div><p class="muted">'+(chapterOnly?'التسجيل بصوت '+esc(r.name)+' متاح كسورة كاملة فقط، ولا يدعم الانتقال إلى آية محددة. عدد السور المتاحة: '+num(r.chapters.length)+'.':'تسجيلات مستقلة لكل آية بصوت '+esc(r.name)+'.')+'</p><div class="chips">'+playButtons+'</div></section><section class="audio-card"><h2>الاستماع دون إنترنت</h2><div class="chips"><button class="btn primary" id="downloadSurah">↓ تنزيل السورة</button><button class="btn" id="cancelDownload" disabled>إيقاف</button><button class="btn" id="checkAudio">الملفات المحفوظة</button></div><div class="progressbar"><div id="downloadProgress"></div></div><p class="download-status" id="downloadStatus">'+(chapterOnly?'قد يمنع مصدر بعض التسجيلات التخزين في المتصفح.':'اختر السورة لتنزيل آياتها على جهازك.')+'</p></section><details class="audio-card audio-advanced"><summary>خيارات التشغيل</summary><div class="audio-fields"><label for="playbackSpeed">السرعة</label><select id="playbackSpeed">'+[[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']].map(([v,label])=>'<option value="'+v+'" '+(prefs.speed===v?'selected':'')+'>'+label+'</option>').join('')+'</select><label for="repeatCount">التكرار</label><select id="repeatCount">'+[[1,'مرة'],[3,'3 مرات'],[5,'5 مرات'],[0,'دائمًا']].map(([v,label])=>'<option value="'+v+'" '+(prefs.repeat===v?'selected':'')+'>'+label+'</option>').join('')+'</select><label for="playbackVolume">الصوت</label><input id="playbackVolume" type="range" min="0" max="1" step=".05" value="'+prefs.volume+'"></div></details>';
 }
 
 const QCF_OFFLINE_CACHE='wird-qcf-v6';
@@ -279,7 +276,7 @@ function renderTasbih(){
  $('content').innerHTML='<div class="section-head"><h2>المسبحة</h2><span>محفوظة على جهازك</span></div><section class="tasbih-panel"><div class="tasbih-options"><label>الذكر <select id="tasbihSelect">'+TASBIH_ITEMS.map((t,i)=>'<option value="'+i+'" '+(i===selection?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><label>الهدف <select id="tasbihGoal">'+[33,100,300,1000].map(x=>'<option value="'+x+'" '+(x===goal?'selected':'')+'>'+num(x)+'</option>').join('')+'</select></label></div><div class="tasbih-word">'+esc(TASBIH_ITEMS[selection])+'</div><button class="tasbih-button" data-tasbih-add aria-label="تسبيح، اضغط للزيادة"><small>اضغط للتسبيح</small><strong>'+num(n)+'</strong><span>الهدف '+num(goal)+'</span></button><div class="progressbar"><div style="width:'+Math.min(100,n/goal*100)+'%"></div></div><p class="tasbih-today">أذكار اليوم: <strong>'+num(totalToday)+'</strong></p><div class="chips tasbih-actions"><button class="btn" data-tasbih-minus>تراجع</button><button class="btn" data-tasbih-reset>تصفير</button><button class="btn primary" data-tasbih-next>الذكر التالي ←</button></div><small class="muted">يمكنك استخدام مفتاح المسافة في الكمبيوتر للعدّ.</small></section>';
 }
 function renderSettings(){
- $('content').innerHTML='<div class="section-head"><h2>الإعدادات</h2></div><div id="prayerSettings"></div><section class="settings-grid"><div class="audio-card"><h2>القراءة</h2><label>طريقة العرض <select id="settingsMode"><option value="plain" '+(state.mode==='plain'?'selected':'')+'>قراءة متصلة</option><option value="mushaf" '+(state.mode==='mushaf'?'selected':'')+'>صفحات القرآن</option><option value="verses" '+(state.mode==='verses'?'selected':'')+'>آية بآية</option></select></label><label>الخط <select id="settingsFont">'+[['Naskh','نسخ واضح'],['Hafs','عثماني'],['Digital','رقمي']].map(([v,n])=>'<option value="'+v+'" '+(state.font===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label>حجم الآيات <input id="settingsSize" type="range" min="22" max="46" value="'+state.size+'"></label></div><div class="audio-card"><h2>التطبيق</h2><label>المظهر <select id="settingsTheme"><option value="light" '+(!state.dark?'selected':'')+'>فاتح</option><option value="dark" '+(state.dark?'selected':'')+'>داكن</option></select></label><p class="muted">القرآن والأذكار محفوظان على الجهاز بعد التثبيت. التلاوات تُنزّل عند اختيارك من قسم الصوتيات.</p></div></section><details class="audio-card audio-advanced"><summary>فحص سلامة الملفات</summary><p class="muted">فحص النص والخطوط والتخزين المحلي.</p><button class="btn primary" id="runDiagnostics">بدء الفحص</button><div id="diagResults" role="status" aria-live="polite"></div></details>';
+ $('content').innerHTML='<div class="section-head"><h2>الإعدادات</h2></div><div id="prayerSettings"></div><section class="settings-grid"><div class="audio-card"><h2>القراءة</h2><label>طريقة العرض <select id="settingsMode"><option value="plain" '+(state.mode==='plain'?'selected':'')+'>قراءة متصلة</option><option value="mushaf" '+(state.mode==='mushaf'?'selected':'')+'>صفحات القرآن</option><option value="verses" '+(state.mode==='verses'?'selected':'')+'>آية بآية</option></select></label><label>الخط <select id="settingsFont">'+[['Naskh','نسخ واضح — الخط المعتمد']].map(([v,n])=>'<option value="'+v+'" '+(state.font===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label>حجم الآيات <input id="settingsSize" type="range" min="22" max="46" value="'+state.size+'"></label></div><div class="audio-card"><h2>التطبيق</h2><label>المظهر <select id="settingsTheme"><option value="light" '+(!state.dark?'selected':'')+'>فاتح</option><option value="dark" '+(state.dark?'selected':'')+'>داكن</option></select></label><p class="muted">القرآن والأذكار محفوظان على الجهاز بعد التثبيت. التلاوات تُنزّل عند اختيارك من قسم الصوتيات.</p></div></section><details class="audio-card audio-advanced"><summary>فحص سلامة الملفات</summary><p class="muted">فحص النص والخطوط والتخزين المحلي.</p><button class="btn primary" id="runDiagnostics">بدء الفحص</button><div id="diagResults" role="status" aria-live="polite"></div></details>';
 }
 async function runDiagnostics(){
  const el=$('diagResults');if(!el)return;el.textContent='جارٍ فحص الملفات والاتصال…';
@@ -311,7 +308,7 @@ function paintVerses(scroll=false){
 }
 function followAudio(v){state.playing=v?v.s+':'+v.id:null;if(state.view!=='quran'){return}if(v){const page=printedPage(v.s,v.id);if(state.surah!==v.s||(state.mode==='mushaf'&&state.page!==page)){state.surah=v.s;state.page=page;state.ayah=v.id;history.replaceState(null,'','#quran/'+v.s+'/'+v.id);render()}}paintVerses(Boolean(v))}
 function closeDrawer(){state.selected=null;$('verseDrawer').hidden=true;$('overlay').hidden=true}
-function openDrawer(s,a){const v=verse(s,a);if(!v)return;state.selected={s,a};$('drawerTitle').textContent='سورة '+surah(s).name+' · الآية '+num(a);$('drawerText').textContent=basmala({...v,s}).text;$('drawerBookmark').textContent=state.marks.includes(s+':'+a)?'★ إزالة العلامة':'☆ حفظ العلامة';$('verseDrawer').hidden=false;$('overlay').hidden=false;VerseStudy.reset(s,a)}
+function openDrawer(s,a){const v=verse(s,a);if(!v)return;state.selected={s,a};$('drawerTitle').textContent='سورة '+surah(s).name+' · الآية '+num(a);$('drawerText').textContent=basmala({...v,s}).text;$('drawerBookmark').textContent=state.marks.includes(s+':'+a)?'★ إزالة العلامة':'☆ حفظ العلامة';$('verseDrawer').hidden=false;$('overlay').hidden=false;VerseStudy.reset(s,a);updateDrawerAudio()}
 function mark(s,a){const key=s+':'+a;state.marks=state.marks.includes(key)?state.marks.filter(v=>v!==key):[...state.marks,key];save('marks',state.marks);toast('تم تحديث العلامة المرجعية');closeDrawer();render()}
 function pair(text){const [s,a]=String(text).split(':').map(Number);return verse(s,a)?{s,a}:null}
 function searchView(value){
@@ -338,7 +335,7 @@ function handleClick(e){
  if(t.dataset.fav){const k=t.dataset.fav;state.fav=state.fav.includes(k)?state.fav.filter(x=>x!==k):[...state.fav,k];save('fav',state.fav);render();return}
  if(t.dataset.copydhikr){const [g,i]=t.dataset.copydhikr.split(':').map(Number);navigator.clipboard.writeText(state.hisn[g].items[i].text).then(()=>toast('تم نسخ الذكر')).catch(()=>toast('تعذر النسخ'));return}
  if(t.dataset.playmode){if(state.selected)AudioEngine.start(state.selected.s,state.selected.a,t.dataset.playmode);return}
- if(t.dataset.audiomode){AudioEngine.start(state.surah,state.ayah,t.dataset.audiomode);return}
+ if(t.dataset.audiomode){AudioEngine.start(state.surah,AudioEngine.reciter().type==='surah'?1:state.ayah,t.dataset.audiomode);return}
  if(t.id==='searchButton'||t.id==='searchAll'){searchView($('mainSearch')?.value||state.search);return}
  if(t.id==='clearSearch'){state.search='';render();return}
  if(t.id==='downloadSurah'){AudioEngine.download(state.surah);return}
@@ -354,14 +351,14 @@ function events(){
   const t=e.target;
   if(t.id==='surahSelect')go('quran',Number(t.value),1);
   else if(t.id==='modeSelect'){state.mode=t.value;save('mode',state.mode);if(t.value==='plain'&&state.font==='Hafs'){state.font='Naskh';save('font',state.font)}render()}
-  else if(t.id==='fontSelect'){state.font=t.value;save('font',state.font);render()}
+  else if(t.id==='fontSelect'){state.font='Naskh';save('font',state.font);render()}
   else if(t.id==='pageInput')location.hash='#page/'+Math.max(1,Math.min(604,Number(t.value)||1));
   else if(t.id==='readerSelect')AudioEngine.changeReciter(t.value);
   else if(t.id==='audioSurah'){state.surah=Number(t.value);state.ayah=1;render()}
   else if(t.id==='tasbihSelect'){save('tasbih-selection',Number(t.value));render()}
   else if(t.id==='tasbihGoal'){save('tasbih-goal',Number(t.value));render()}
   else if(t.id==='settingsMode'){state.mode=t.value;save('mode',state.mode);if(t.value==='plain'&&state.font==='Hafs'){state.font='Naskh';save('font',state.font)}render()}
-  else if(t.id==='settingsFont'){state.font=t.value;save('font',state.font);render()}
+  else if(t.id==='settingsFont'){state.font='Naskh';save('font',state.font);render()}
   else if(t.id==='settingsTheme'){state.dark=t.value==='dark';save('dark',state.dark);render()}
   else if(t.id==='settingsSize'){state.size=Number(t.value);save('size',state.size);render()}
   else if(t.id==='quranFontSize'){state.size=Number(t.value);save('size',state.size);render()}
@@ -387,7 +384,7 @@ function events(){
  document.addEventListener('keydown',e=>{if(state.view==='tasbih'&&e.code==='Space'&&!e.repeat&&!e.target.closest('button,input,select,textarea')){e.preventDefault();document.querySelector('[data-tasbih-add]')?.click();return}if(e.target.id==='mainSearch'&&e.key==='Enter'){e.preventDefault();searchView(e.target.value);return}if(e.target.id==='mainSearch'&&e.key==='ArrowDown'){const option=document.querySelector('.search-suggestion');if(option){e.preventDefault();option.focus()}return}if(e.key==='Escape'){const list=$('searchSuggestions');if(list)list.hidden=true}if(e.key==='Escape')closeDrawer();if((e.key==='Enter'||e.key===' ')&&e.target.matches('.ayah,.plain-verse,.printed-word')){e.preventDefault();e.target.click()}});
  window.addEventListener('hashchange',()=>{if(!location.hash.startsWith('#adhkar'))state.devotion=null;route()});
 }
-window.W={state,render,closeDrawer,save,toast,num,printedPage,followAudio};
+window.W={state,render,closeDrawer,save,toast,num,printedPage,followAudio,updateDrawerAudio};
 async function init(){
  events();AudioEngine.init();look();
  try{
@@ -418,3 +415,4 @@ async function init(){
  if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 init();
+function updateDrawerAudio(){const select=$('drawerReciter'),notice=$('drawerAudioNotice');if(!select||!notice||!state.selected)return;select.innerHTML=AudioEngine.opts();select.onchange=()=>AudioEngine.changeReciter(select.value);const r=AudioEngine.reciter(),limited=r.type==='surah',a=state.selected.a;for(const btn of document.querySelectorAll('[data-playmode]'))btn.disabled=limited&&(btn.dataset.playmode==='one'||a!==1||!AudioEngine.surahURL(r,state.selected.s));notice.textContent=limited?'هذا التسجيل سورة كاملة؛ لتشغيل الآية المحددة اختر قارئًا يدعم آية بآية.':'يبدأ التشغيل من الآية المحددة بصوت '+r.name;}
