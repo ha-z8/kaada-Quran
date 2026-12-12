@@ -10,14 +10,8 @@
   "theme_color": "#174a39",
   "icons": [
     {
-      "src": "./icon.svg",
-      "sizes": "any",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
-    },
-    {
-      "src": "./assets/brand/color.webp",
-      "sizes": "78x80",
+      "src": "./assets/brand/color-transparent.webp",
+      "sizes": "125x128",
       "type": "image/webp",
       "purpose": "any"
     }

@@ -52,9 +52,26 @@ const DailyDevotion=(()=>{
  {text:'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى',ref:'صحيح مسلم 2721',url:'https://sunnah.com/muslim:2721a',book:'مسلم'},
  {text:'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ',ref:'البقرة: 201 (جزء من الآية)',url:'#quran/2/201',book:'القرآن'}
  ];
- let index=0;
- function render(){const node=document.getElementById('dailyDevotion');if(!node)return;const row=entries[index%entries.length];node.innerHTML='<span class="overline">ذكر ودعاء</span><p>'+row.text+'</p><div><a href="'+row.url+'">'+row.ref+'</a><button class="btn small" id="nextDevotion">التالي ←</button></div>';document.getElementById('nextDevotion').onclick=()=>{index++;render()}}
+ let index=0,paused=false,timer=null;
+ const interval=30000;
+ // Use a stable selection and reset the timer on manual interaction.
+ function schedule(){clearTimeout(timer);if(paused||document.hidden||!document.getElementById('dailyDevotion'))return;timer=setTimeout(()=>{if(!document.hidden&&!paused&&document.getElementById('dailyDevotion')){index=(index+1)%entries.length;render()}},interval)}
+ function render(){
+ const node=document.getElementById('dailyDevotion');if(!node)return;
+ const row=entries[index];
+ if(!node.querySelector('.devotion-text')){
+ node.innerHTML='<div class="devotion-heading"><span class="overline">ذكر ودعاء</span><span class="devotion-counter"></span></div><p class="devotion-text"></p><div class="devotion-source"><a class="devotion-ref"></a></div><div class="devotion-controls"><button class="devotion-icon" id="prevDevotion" aria-label="الذكر السابق" title="السابق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7"/></svg></button><button class="devotion-icon" id="pauseDevotion" aria-label="إيقاف التبديل التلقائي"></button><button class="devotion-icon" id="nextDevotion" aria-label="الذكر التالي" title="التالي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 5-7 7 7 7"/></svg></button></div><div class="devotion-progress" aria-hidden="true"><i></i></div>';
+ node.querySelector('#prevDevotion').onclick=()=>{index=(index+entries.length-1)%entries.length;render()};
+ node.querySelector('#nextDevotion').onclick=()=>{index=(index+1)%entries.length;render()};
+ node.querySelector('#pauseDevotion').onclick=()=>{paused=!paused;render()};
+ }
+ node.querySelector('.devotion-text').textContent=row.text;
+ const ref=node.querySelector('.devotion-ref');ref.textContent=row.ref;ref.href=row.url;
+ node.querySelector('.devotion-counter').textContent=(index+1).toLocaleString('ar-SA')+' / '+entries.length.toLocaleString('ar-SA');
+ const toggle=node.querySelector('#pauseDevotion');toggle.setAttribute('aria-label',paused?'تشغيل التبديل التلقائي':'إيقاف التبديل التلقائي');toggle.setAttribute('aria-pressed',String(paused));toggle.title=toggle.getAttribute('aria-label');toggle.innerHTML=paused?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg>';
+ const bar=node.querySelector('.devotion-progress i');bar.style.animation='none';void bar.offsetWidth;bar.style.animation=paused||document.hidden?'none':'devotion-time 30s linear forwards';node.classList.toggle('rotation-paused',paused);schedule();
+ }
  function library(view){const node=document.getElementById('content');const intro=view==='khatm'?'<p class="muted">لا يثبت دعاء مخصوص عن النبي ﷺ لختم القرآن. هذه أدعية عامة يجوز الدعاء بها عند الختم. <a href="https://binbaz.org.sa/fatwas/4369">حكم تخصيص دعاء للختم — ابن باز</a></p>':'<p class="muted">مختارات موثقة من القرآن وصحيح البخاري وصحيح مسلم. ليست نسخًا كاملة من الكتب.</p>';node.innerHTML='<div class="section-head"><h2>'+(view==='khatm'?'أدعية ختم القرآن':'مكتبة الأذكار')+'</h2><button class="btn" data-devotion="all">حصن المسلم</button></div>'+intro+entries.map(x=>'<article class="dhikr-card"><span class="tag">'+x.book+'</span><p class="dhikr-text">'+x.text+'</p><a class="dhikr-ref" href="'+x.url+'">'+x.ref+'</a></article>').join('')}
- setInterval(()=>{if(document.getElementById('dailyDevotion')){index++;render()}},60000);
+ document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden)render()});
  return {render,library};
 })();

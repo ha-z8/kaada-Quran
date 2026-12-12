@@ -28,7 +28,19 @@ try{
  await page.locator('.surah-card').first().waitFor();
  await page.locator('#homePrayer #prayerTimes').waitFor();
  assert.equal(await page.locator('#homePrayer #prayerCity').count(),0,'Location controls belong in settings');
- await page.locator('#dailyDevotion').waitFor();
+ await page.locator('#dailyDevotion .devotion-text').waitFor();
+ const originalDhikr=await page.locator('.devotion-text').innerText();
+ await page.locator('#nextDevotion').click();
+ assert.notEqual(await page.locator('.devotion-text').innerText(),originalDhikr,'Manual next changes devotion');
+ await page.locator('#prevDevotion').click();
+ assert.equal(await page.locator('.devotion-text').innerText(),originalDhikr,'Previous returns to same text');
+ await page.locator('#pauseDevotion').click();
+ assert.equal(await page.locator('#pauseDevotion').getAttribute('aria-pressed'),'true');
+ await page.locator('#pauseDevotion').click();
+ assert.equal(await page.locator('#pauseDevotion').getAttribute('aria-pressed'),'false');
+ await page.waitForFunction(()=>{const i=document.querySelector('.brand-emblem');return i?.complete&&i.naturalWidth===125});
+ const transparent=await page.locator('.brand-emblem').evaluate(img=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,1,1).data[3]});
+ assert.equal(transparent,0,'Transparent logo corner');
  assert.equal(await page.locator('.horizontal-nav').evaluate(el=>getComputedStyle(el).position),'fixed');
  assert.equal(await page.title(),'منصة القرآن الكريم');
  for(const cls of ['.brand-emblem','.brand-calligraphy','.brand-footer']){await page.locator(cls).waitFor();await page.waitForFunction(c=>{const img=document.querySelector(c);return img?.complete&&img.naturalWidth>0},cls)}
