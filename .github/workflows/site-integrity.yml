@@ -19,7 +19,7 @@ jobs:
         run: |
           node <<'NODE'
           const fs=require('fs'),vm=require('vm');
-          const required=['index.html','v5.css','v5.js','audio5.js','study-prayer.js','sw.js','manifest.webmanifest','icon.svg','data/quran.json','data/hisn.json','fonts/kfg-hafs.woff2','fonts/kfg-naskh.woff2','fonts/kfg-digital-v2.woff2'];
+          const required=['index.html','v5.css','v5.js','audio5.js','study-prayer.js','calendar.js','sw.js','manifest.webmanifest','icon.svg','data/quran.json','data/hisn.json','fonts/kfg-hafs.woff2','fonts/kfg-naskh.woff2','fonts/kfg-digital-v2.woff2'];
           for(const file of required){if(!fs.existsSync(file)||fs.statSync(file).size<100)throw Error('Missing or empty '+file)}
           for(const file of ['v5.js','audio5.js','study-prayer.js','sw.js']){new vm.Script(fs.readFileSync(file,'utf8'),{filename:file});console.log('Syntax OK',file)}
           const html=fs.readFileSync('index.html','utf8');

@@ -46,7 +46,9 @@
       "fonts/**",
       "data/**",
       "!tests/**",
-      "study-prayer.js"
+      "study-prayer.js",
+      "modern-ui.css",
+      "calendar.js"
     ],
     "extraResources": [
       {

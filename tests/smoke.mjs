@@ -21,6 +21,14 @@ const open=async hash=>{await page.goto(BASE+'/'+(hash||''),{waitUntil:'domconte
 try{
  await open('');
  await page.locator('.surah-card').first().waitFor();
+ await page.locator('#homePrayer #prayerCity').waitFor();
+ await page.locator('#homeCalendar .calendar-day.is-today').waitFor();
+ await page.locator('[data-cal-toggle]').click();
+ assert.equal(await page.locator('.annual-grid .calendar-month').count(),12,'Full Gregorian calendar');
+ await page.locator('[data-cal-kind="islamic"]').click();
+ assert.equal(await page.locator('.annual-grid .calendar-month').count(),12,'Full Hijri calendar');
+ await page.locator('[data-cal-toggle]').click();
+ assert.match(await page.locator('#siteClock').innerText(),/^\d{1,2}:\d{2}$/,'12 hour clock');
  assert.equal(await page.locator('.surah-card').count(),114,'114 surahs visible');
  assert.equal(await page.locator('.home-links .feature').count(),3,'Compact home links');
  await page.locator('#mainSearch').fill('الرحمن');
@@ -50,6 +58,8 @@ try{
  await page.locator('#prayerManual').click();
  await page.locator('.prayer-row').first().waitFor();
  assert.equal(await page.locator('.prayer-row').count(),6,'Prayer time fixture rows');
+ assert.equal(await page.locator('.prayer-hour strong').nth(3).innerText(),'3:00','12-hour Asr display');
+ assert.equal(await page.locator('.prayer-hour small').nth(3).innerText(),'م');
  await page.unroute('https://api.aladhan.com/v1/timingsByCity/**');
  await open('#quran/3/1');
  await page.locator('.plain-reader').waitFor();

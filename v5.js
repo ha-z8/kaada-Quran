@@ -61,7 +61,7 @@ function route(){
 function render(){
  if(!state.quran.length||!state.hisn.length)return;
  look();head();
- if(state.view==='home')renderHome();
+ if(state.view==='home'){renderHome();PrayerView.render('homePrayer');CalendarView.render('homeCalendar');}
  if(state.view==='quran')renderQuran();
  if(state.view==='adhkar')renderHisn();
  if(state.view==='audio')renderAudio();
@@ -107,7 +107,7 @@ function qSuggestions(){
 }
 
 function renderHome(){
- $('content').innerHTML='<section class="hero home-hero"><div><small>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</small><h1>وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</h1><p>وردك اليوم، في مكان واحد.</p><button class="btn" data-resume>متابعة القراءة ←</button></div></section><div class="cards3 home-links"><button class="feature" data-go="quran"><span class="feature-icon">۞</span><strong>المصحف</strong></button><button class="feature" data-go="adhkar"><span class="feature-icon">✺</span><strong>الأذكار</strong></button><button class="feature" data-go="audio"><span class="feature-icon">◉</span><strong>التلاوات</strong></button></div><div class="section-head"><h2>سور القرآن الكريم</h2><span>١١٤ سورة</span></div>'+qSearchBar()+'<div class="surah-grid">'+surahCards()+'</div><section class="college-home"><img src="./assets/college-logo.png" alt="شعار كلية الملك عبدالله للدفاع الجوي"><div><strong>صُنع في كلية الملك عبدالله للدفاع الجوي</strong></div></section>';
+ $('content').innerHTML='<div class="today-dashboard"><div id="homePrayer"></div><div id="homeCalendar"></div></div><section class="hero home-hero"><div><small>بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</small><h1>وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا</h1><p>وردك اليوم، في مكان واحد.</p><button class="btn" data-resume>متابعة القراءة ←</button></div></section><div class="cards3 home-links"><button class="feature" data-go="quran"><span class="feature-icon">۞</span><strong>المصحف</strong></button><button class="feature" data-go="adhkar"><span class="feature-icon">✺</span><strong>الأذكار</strong></button><button class="feature" data-go="audio"><span class="feature-icon">◉</span><strong>التلاوات</strong></button></div><div class="section-head"><h2>سور القرآن الكريم</h2><span>١١٤ سورة</span></div>'+qSearchBar()+'<div class="surah-grid">'+surahCards()+'</div><section class="college-home"><img src="./assets/college-logo.png" alt="شعار كلية الملك عبدالله للدفاع الجوي"><div><strong>صُنع في كلية الملك عبدالله للدفاع الجوي</strong></div></section>';
 }
 function renderSaved(){
  const rows=state.marks.map(key=>{const parts=key.split(':').map(Number),v=verse(parts[0],parts[1]);if(!v)return '';return '<button class="search-result" data-open="'+parts[0]+':'+parts[1]+'"><span class="tag">سورة '+esc(surah(parts[0]).name)+' · الآية '+num(parts[1])+'</span><p>'+esc(basmala({...v,s:parts[0]}).text)+'</p><small>فتح الموضع ←</small></button>'}).join('');
@@ -129,11 +129,11 @@ function ayahHtml(v){
 function toolbar(){
  const choose=state.quran.map(s=>'<option value="'+s.id+'" '+(state.surah===s.id?'selected':'')+'>'+esc(s.name)+'</option>').join('');
  const chosenMode=state.mode;
- const modes=[['plain','قراءة مريحة'],['mushaf','صفحات المصحف'],['verses','آية بآية']].map(([id,label])=>'<option value="'+id+'" '+(chosenMode===id?'selected':'')+'>'+label+'</option>').join('');
+ const modes=[['plain','قراءة مريحة'],['mushaf','صفحات المصحف · عرض نصي'],['verses','آية بآية']].map(([id,label])=>'<option value="'+id+'" '+(chosenMode===id?'selected':'')+'>'+label+'</option>').join('');
  return '<div class="reader-controls reader-controls-simple"><div class="reader-main"><label>السورة<select id="surahSelect" aria-label="اختر السورة">'+choose+'</select></label><label>طريقة العرض<select id="modeSelect" aria-label="طريقة عرض القرآن">'+modes+'</select></label></div><details class="reader-extra"><summary>إعدادات الخط والحجم <span aria-hidden="true">⌄</span></summary><div class="reader-extra-body"><div class="font-kind">الخط الافتراضي للقراءة: نسخ عربي واضح، مع الاحتفاظ بالنص العثماني كاملًا دون تعديل.</div><label class="reader-font-control" for="quranFontSize">حجم الآيات<input id="quranFontSize" type="range" min="22" max="46" value="'+state.size+'"><output id="quranFontSizeValue">'+num(state.size)+'</output></label><div class="font-steps"><button class="btn small" data-size="-2" aria-label="تصغير الخط">أ−</button><button class="btn small" data-size="2" aria-label="تكبير الخط">أ+</button></div></div></details></div>';
 }
 function pageButtons(){
- return '<div class="pagenav"><button class="btn small" data-page="-1" '+(state.page===1?'disabled':'')+'>→ السابقة</button><label>صفحة <input class="input" id="pageInput" type="number" min="1" max="604" value="'+state.page+'"> من ٦٠٤</label><button class="btn small" data-page="1" '+(state.page===604?'disabled':'')+'>التالية ←</button></div>';
+ return '<div class="pagenav"><button class="btn small" data-page="-1" '+(state.page===1?'disabled':'')+'>→ السابقة</button><label>صفحة <input class="input" aria-label="رقم صفحة المصحف" id="pageInput" type="number" min="1" max="604" value="'+state.page+'"> من ٦٠٤</label><button class="btn small" data-page="1" '+(state.page===604?'disabled':'')+'>التالية ←</button></div>';
 }
 const QCF_FONT_CACHE=new Map();
 function fitMushafLines(){
@@ -190,7 +190,7 @@ function renderQuran(){
  }else{
   const page=state.pages[state.page],first=page?.[0];
   if(!first){$('content').innerHTML='<div class="empty">صفحة المصحف غير متاحة</div>';return}
-  html+=pageButtons()+'<article class="quran-page"><div class="qpage-header"><span>الجزء '+num(first.juz)+'</span><span>وِرد · حفص</span><span>صفحة '+num(state.page)+'</span></div><div class="quran-text">'+page.map(ayahHtml).join('')+'</div><div class="qpage-footer">﴿ '+num(state.page)+' ﴾</div></article>'+pageButtons()+'';
+  html+=pageButtons()+'<article class="quran-page"><div class="qpage-header"><span>الجزء '+num(first.juz)+'</span><span>رواية حفص عن عاصم</span><span>صفحة '+num(state.page)+'</span></div><div class="quran-text">'+page.map(ayahHtml).join('')+'</div><div class="qpage-footer">﴿ '+num(state.page)+' ﴾</div></article>'+pageButtons()+'';
  }
  $('content').innerHTML=html;
  if(state.mode==='mushaf')upgradeMushaf(state.page);
