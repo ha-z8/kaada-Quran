@@ -200,6 +200,10 @@ try{
  const savedAya=await page.evaluate(async()=>Boolean(await(await caches.open('wird-audio-v5')).match('https://everyayah.com/data/Abdurrahmaan_As-Sudais_192kbps/001001.mp3')));
  assert.equal(savedAya,true,'Individual ayah audio download stored locally');
  await page.unroute('https://everyayah.com/data/**');
+ // Multiple selected chapters must download independently using a fixed reader, skipping existing files.
+ await page.route('https://everyayah.com/data/**',route=>route.fulfill({status:200,headers:{'Content-Type':'audio/mpeg','Access-Control-Allow-Origin':'*'},body:Buffer.alloc(1400,42)}));
+ await page.locator('#bulkReader').selectOption('ar.sudais');await page.locator('#bulkList [data-bulk-sura="112"]').check();await page.locator('#bulkList [data-bulk-sura="113"]').check();await page.locator('#bulkStart').click();await page.waitForFunction(()=>document.querySelector('#bulkStatus')?.textContent.includes('اكتمل التنزيل'),null,{timeout:30000});
+ assert.equal(await page.evaluate(async()=>{const c=await caches.open('wird-audio-v5');return (await Promise.all([112,113].map(s=>Promise.all(W.state.flat.filter(v=>v.s===s).map(v=>c.match(AudioEngine.fileURL(AudioEngine.RECITERS[0],v))))))).flat().filter(Boolean).length}),9,'Two chapters saved');await page.unroute('https://everyayah.com/data/**');
 
 
  await open('#settings');await page.locator('#settingsFont').waitFor();await page.locator('#saveOffline').waitFor();
@@ -231,7 +235,7 @@ try{
  await open('#adhkar');await page.locator('.dhikr-card').first().waitFor();
  await open('#fatwa');assert.equal(await page.locator('.fatwa-card').count(),25,'Fatwa index available offline');
  await open('#storage');await page.locator('.storage-item').first().waitFor();assert.match(await page.locator('#storageInventory').innerText(),/604 \/ 604/);assert.equal(await page.locator('#bulkList [data-bulk-sura]').count(),114);await page.locator('#bulkAll').click();await page.waitForFunction(()=>document.querySelectorAll('#bulkList input:checked').length===114);await page.locator('#bulkNone').click();
- await open('#fatwa');assert.equal(await page.locator('.fatwa-answer').count(),10);await page.locator('.fatwa-answer summary').first().click();assert.ok(await page.locator('.fatwa-answer[open] p').first().isVisible());
+ await open('#fatwa');assert.equal(await page.locator('.fatwa-answer').count(),25);await page.locator('.fatwa-answer summary').first().click();assert.ok(await page.locator('.fatwa-answer[open] p').first().isVisible());
  await ctx.setOffline(false);
 
  for(const width of [320,375,390,430,768,1280]){
