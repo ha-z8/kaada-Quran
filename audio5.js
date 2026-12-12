@@ -249,7 +249,7 @@ function init(){
  el('audioElement').onended=()=>next(1,false);
  el('audioElement').onplaying=()=>{const w=settings();if(current>=0&&reciter().type!=='surah')w.followAudio(w.state.flat[current]);else w.followAudio(null)};
  el('audioElement').onerror=()=>{if(current>=0){settings().followAudio(null);status('تعذر تشغيل الملف الصوتي','هذا التسجيل غير متاح أو تعذر الوصول إليه. جرّب قارئًا آخر.');el('dockToggle').textContent='▶'}};
- el('dockToggle').onclick=()=>{const player=el('audioElement');if(player.paused)player.play().then(()=>el('dockToggle').textContent='❚❚').catch(()=>settings().toast('تعذر تشغيل التسجيل'));else{player.pause();el('dockToggle').textContent='▶'}};
+ el('dockToggle').onclick=()=>{const player=el('audioElement');if(!player.getAttribute('src')&&current>=0){playAt(current);return}if(player.paused)player.play().then(()=>el('dockToggle').textContent='❚❚').catch(()=>settings().toast('تعذر تشغيل التسجيل'));else{player.pause();el('dockToggle').textContent='▶'}};
  el('dockStop').onclick=stop;el('dockNext').onclick=()=>next(1,true);el('dockPrevious').onclick=()=>next(-1,true);
 }
 return {RECITERS,setExtras,surahURL,reciter,opts,start,stop,changeReciter,download,check,init,setSpeed:(v)=>{if(!Number.isFinite(v)||v<.5||v>2)return;speed=v;el('audioElement').playbackRate=v;try{localStorage.setItem('wird6:speed',String(v))}catch{}},setRepeat:(v)=>{if(!Number.isInteger(v)||v<0||v>20)return;repeat=v;repeatDone=0;try{localStorage.setItem('wird6:repeat',String(v))}catch{}},setVolume:(v)=>{if(!Number.isFinite(v)||v<0||v>1)return;volume=v;el('audioElement').volume=v;try{localStorage.setItem('wird6:volume',String(v))}catch{}},getPreferences:()=>({speed,repeat,volume}),abort:()=>{cancel=true},fileURL};

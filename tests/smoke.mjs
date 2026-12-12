@@ -111,6 +111,8 @@ try{
  assert.equal(await page.locator('#verseDrawer').isVisible(),true);
  await page.locator('#drawerClose').click();
 
+ await page.route('https://raw.githubusercontent.com/batoulapps/quran-svg/**',route=>route.fulfill({status:200,headers:{'Content-Type':'image/svg+xml','Access-Control-Allow-Origin':'*'},body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><!-- TEST ONLY '+'.'.repeat(550)+' --><rect width="100" height="100" fill="white"/></svg>'}));
+ await page.locator('#modeSelect').selectOption('printed');await page.locator('.printed-image').waitFor();await page.waitForFunction(()=>document.querySelector('.printed-image')?.naturalWidth>0);assert.equal(await page.locator('#pageInput').count(),1);await page.unroute('https://raw.githubusercontent.com/batoulapps/quran-svg/**');
  await page.locator('#modeSelect').selectOption('mushaf');
  await page.locator('.quran-page').waitFor();
  await page.waitForFunction(()=>document.querySelector('.quran-text')?.dataset.verifiedLayout==='safe-unicode',{timeout:7000});

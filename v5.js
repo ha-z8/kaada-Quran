@@ -143,8 +143,8 @@ function toolbar(){
  const modes=[['printed','صورة المصحف المطبوع'],['plain','قراءة متصلة'],['mushaf','صفحات نصية'],['verses','آية بآية']].map(([id,label])=>'<option value="'+id+'" '+(chosenMode===id?'selected':'')+'>'+label+'</option>').join('');
  return '<div class="reader-controls reader-controls-simple"><div class="reader-main"><label>السورة<select id="surahSelect" aria-label="اختر السورة">'+choose+'</select></label><label>طريقة العرض<select id="modeSelect" aria-label="طريقة عرض القرآن">'+modes+'</select></label></div><details class="reader-extra"><summary>إعدادات الخط والحجم <span aria-hidden="true">⌄</span></summary><div class="reader-extra-body"><div class="font-kind">الخط الافتراضي للقراءة: نسخ عربي واضح، مع الاحتفاظ بالنص العثماني كاملًا دون تعديل.</div><label class="reader-font-control" for="quranFontSize">حجم الآيات<input id="quranFontSize" type="range" min="22" max="46" value="'+state.size+'"><output id="quranFontSizeValue">'+num(state.size)+'</output></label><div class="font-steps"><button class="btn small" data-size="-2" aria-label="تصغير الخط">أ−</button><button class="btn small" data-size="2" aria-label="تكبير الخط">أ+</button></div></div></details></div>';
 }
-function pageButtons(){
- return '<div class="pagenav"><button class="btn small" data-page="-1" '+(state.page===1?'disabled':'')+'>→ السابقة</button><label>صفحة <input class="input" aria-label="رقم صفحة المصحف" id="pageInput" type="number" min="1" max="604" value="'+state.page+'"> من ٦٠٤</label><button class="btn small" data-page="1" '+(state.page===604?'disabled':'')+'>التالية ←</button></div>';
+function pageButtons(secondary=false){
+ return '<div class="pagenav"><button class="btn small" data-page="-1" '+(state.page===1?'disabled':'')+'>→ السابقة</button><label>صفحة <input class="input" aria-label="رقم صفحة المصحف" id="'+(secondary?'pageInputBottom':'pageInput')+'" type="number" min="1" max="604" value="'+state.page+'"> من ٦٠٤</label><button class="btn small" data-page="1" '+(state.page===604?'disabled':'')+'>التالية ←</button></div>';
 }
 const QCF_FONT_CACHE=new Map();
 function fitMushafLines(){
@@ -211,7 +211,7 @@ function renderQuran(){
  const s=surah(state.surah);
  let html='<div class="reader-head"><a class="btn small" href="#library">→ الفهرس</a><h2>سورة '+esc(s.name)+'</h2><button class="btn small" id="focusReader" aria-pressed="false">تركيز</button></div>'+toolbar();
  if(state.mode==='printed'){
-  html+=pageButtons()+'<section class="printed-facsimile"><div id="printedImageMount" class="facsimile-mount" role="status">جارٍ تحميل صورة المصحف…</div><div class="facsimile-caption"><span>مصحف المدينة · رواية حفص · '+num(state.page)+'</span><a href="https://github.com/batoulapps/quran-svg" target="_blank" rel="noopener">مصدر الصور</a></div></section>'+pageButtons()+'<details class="reader-controls printed-actions"><summary>اختيار آية للتفسير أو التلاوة أو إضافتها للرئيسية</summary><div class="printed-verse-list">'+state.pages[state.page].map(v=>'<button class="btn" data-ayah="'+v.s+':'+v.id+'" id="ayah-'+v.s+'-'+v.id+'">'+esc(surah(v.s).name)+' · '+num(v.id)+'</button>').join('')+'</div></details>';
+  html+=pageButtons()+'<section class="printed-facsimile"><div id="printedImageMount" class="facsimile-mount" role="status">جارٍ تحميل صورة المصحف…</div><div class="facsimile-caption"><span>مصحف المدينة · رواية حفص · '+num(state.page)+'</span><a href="https://github.com/batoulapps/quran-svg" target="_blank" rel="noopener">مصدر الصور</a></div></section>'+pageButtons(true)+'<details class="reader-controls printed-actions"><summary>اختيار آية للتفسير أو التلاوة أو إضافتها للرئيسية</summary><div class="printed-verse-list">'+state.pages[state.page].map(v=>'<button class="btn" data-ayah="'+v.s+':'+v.id+'" id="ayah-'+v.s+'-'+v.id+'">'+esc(surah(v.s).name)+' · '+num(v.id)+'</button>').join('')+'</div></details>';
  }else if(state.mode==='plain'){
   html+=renderPlainSurah(state.surah);
  }else if(state.mode==='verses'){
@@ -223,7 +223,7 @@ function renderQuran(){
  }else{
   const page=state.pages[state.page],first=page?.[0];
   if(!first){$('content').innerHTML='<div class="empty">صفحة المصحف غير متاحة</div>';return}
-  html+=pageButtons()+'<article class="quran-page"><div class="qpage-header"><span>الجزء '+num(first.juz)+'</span><span>رواية حفص عن عاصم</span><span>صفحة '+num(state.page)+'</span></div><div class="quran-text">'+page.map(ayahHtml).join('')+'</div><div class="qpage-footer">﴿ '+num(state.page)+' ﴾</div></article>'+pageButtons()+'';
+  html+=pageButtons()+'<article class="quran-page"><div class="qpage-header"><span>الجزء '+num(first.juz)+'</span><span>رواية حفص عن عاصم</span><span>صفحة '+num(state.page)+'</span></div><div class="quran-text">'+page.map(ayahHtml).join('')+'</div><div class="qpage-footer">﴿ '+num(state.page)+' ﴾</div></article>'+pageButtons(true)+'';
  }
  $('content').innerHTML=html;
  if(state.mode==='mushaf')upgradeMushaf(state.page);
@@ -333,7 +333,7 @@ function searchView(value){
 }
 function handleClick(e){
  const t=e.target.closest('button,[data-ayah]');if(!t)return;
- if(t.dataset.printed){state.mode='printed';save('mode',state.mode);go('quran',state.last.s,state.last.a);return}
+ if(t.dataset.printed){state.searchTarget=null;state.mode='printed';save('mode',state.mode);go('quran',state.last.s,state.last.a);return}
  if(t.dataset.homedhikr){const [g,i]=t.dataset.homedhikr.split(':').map(Number),v=state.hisn[g]?.items[i];if(v)DailyDevotion.add({key:'hisn:'+g+':'+i,text:v.text,ref:'حصن المسلم · '+state.hisn[g].title+(v.reference?' · '+v.reference:''),book:'حصن المسلم',url:'#adhkar'});return}
  if(t.dataset.devotion){const v=t.dataset.devotion;state.devotion=['khatm','books'].includes(v)?v:null;state.hisnSearch='';state.hisnFilter=({morning:'الصباح',evening:'المساء',sleep:'النوم',prayers:'الصلاة'})[v]||'all';go('adhkar');return}
  if(t.dataset.go){state.devotion=null;go(t.dataset.go);return}
@@ -369,7 +369,7 @@ function events(){
   if(t.id==='surahSelect')go('quran',Number(t.value),1);
   else if(t.id==='modeSelect'){state.mode=t.value;save('mode',state.mode);if(t.value==='plain'&&state.font==='Hafs'){state.font='Naskh';save('font',state.font)}render()}
   else if(t.id==='fontSelect'){state.font='Naskh';save('font',state.font);render()}
-  else if(t.id==='pageInput')location.hash='#page/'+Math.max(1,Math.min(604,Number(t.value)||1));
+  else if(t.id==='pageInput'||t.id==='pageInputBottom')location.hash='#page/'+Math.max(1,Math.min(604,Number(t.value)||1));
   else if(t.id==='readerSelect')AudioEngine.changeReciter(t.value);
   else if(t.id==='audioSurah'){state.surah=Number(t.value);state.ayah=1;render()}
   else if(t.id==='tasbihSelect'){save('tasbih-selection',Number(t.value));render()}
