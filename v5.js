@@ -32,7 +32,7 @@ function head(){
  tasbih:['المسبحة الإلكترونية','تسبيح وذكر بعداد محفوظ على جهازك'],
  prayer:['مواقيت الصلاة','حسب موقعك أو المدينة التي تختارها'],
  settings:['الإعدادات','خصّص تجربة القراءة والصوتيات'],
- fatwa:['الفتاوى الشرعية',''],sources:['المصادر والاعتمادات','مصادر النصوص والتلاوات والخطوط والتراخيص']
+ storage:['مركز التخزين',''],fatwa:['الفتاوى الشرعية',''],sources:['المصادر والاعتمادات','مصادر النصوص والتلاوات والخطوط والتراخيص']
  }[state.view];
  $('pageHeading').textContent=info[0];$('pageSub').textContent=info[1];
 }
@@ -58,7 +58,7 @@ function route(){
   state.view='quran';state.surah=integer(parts[1],state.last.s||1,1,114);
   state.ayah=integer(parts[2],1,1,surah(state.surah)?.verses.length||1);
   state.page=printedPage(state.surah,state.ayah);
- }else state.view=['home','library','plan','qibla','adhkar','audio','saved','tasbih','settings','sources','prayer','rotation','fatwa'].includes(v)?v:'home';
+ }else state.view=['home','library','plan','qibla','adhkar','audio','saved','tasbih','settings','sources','prayer','rotation','fatwa','storage'].includes(v)?v:'home';
  render();
  if(state.view==='quran'&&v==='quran'){const key='ayah-'+state.surah+'-'+state.ayah;requestAnimationFrame(()=>{const node=$(key);if(node&&state.view==='quran'&&state.ayah>1)node.scrollIntoView({block:'center',behavior:'auto'})})}
 }
@@ -72,12 +72,13 @@ function render(){
  if(state.view==='qibla')WorshipTools.qibla();
  if(state.view==='quran')renderQuran();
  if(state.view==='adhkar')renderHisn();
- if(state.view==='audio')renderAudio();
+ if(state.view==='audio'){renderAudio();AudioEngine.renderBulk('bulkAudio');}
  if(state.view==='saved')renderSaved();
  if(state.view==='tasbih')renderTasbih();
  if(state.view==='settings'){renderSettings();PrayerView.settings('prayerSettings');OfflineKit.render('offlineSettings');}
  if(state.view==='sources'){renderSources();Knowledge.sources();}
  if(state.view==='fatwa')Knowledge.fatwa();
+ if(state.view==='storage'){ $('content').innerHTML='<div class="page-intro"><h2>مركز التخزين</h2><p>إدارة المحتوى المحفوظ على هذا الجهاز.</p></div><div id="offlineSettings"></div><div id="storageInventory"></div><div id="bulkAudio"></div>';OfflineKit.render('offlineSettings');OfflineKit.inventory();AudioEngine.renderBulk('bulkAudio');}
  if(state.view==='prayer')PrayerView.render();
  if(state.view==='quran')paintVerses();
 }
@@ -276,7 +277,7 @@ function renderAudio(){
  const surahs=state.quran.map(s=>'<option value="'+s.id+'" '+(s.id===state.surah?'selected':'')+'>'+esc(s.name)+'</option>').join('');
  const playButtons=chapterOnly?'<button class="btn primary" data-audiomode="surah">'+uiIcon('play')+' تشغيل السورة</button><button class="btn" data-audiomode="quran">'+uiIcon('play')+' متابعة السور</button>':'<button class="btn primary" data-audiomode="one">'+uiIcon('play')+' الآية فقط</button><button class="btn" data-audiomode="surah">'+uiIcon('play')+' نهاية السورة</button><button class="btn" data-audiomode="quran">'+uiIcon('play')+' نهاية القرآن</button>';
  const verseField=chapterOnly?'':'<label for="audioAyah">الآية</label><input class="input" id="audioAyah" type="number" min="1" max="'+surah(state.surah).verses.length+'" value="'+state.ayah+'">';
- $('content').innerHTML='<div class="page-intro"><span class="overline">المكتبة الصوتية</span><h2>التلاوات</h2><p>اختر القارئ والسورة، ثم طريقة الاستماع.</p></div><div class="audio-layout"><section class="audio-card audio-selection"><div class="audio-reader-heading"><span class="feature-icon">'+uiIcon('audio')+'</span><div><h3>'+esc(r.name)+'</h3><small class="muted">'+(chapterOnly?'سورة كاملة':'يدعم الآيات')+' · '+num(AudioEngine.RECITERS.length)+' قارئًا</small></div></div><div class="audio-fields"><label for="readerSelect">القارئ</label><select id="readerSelect">'+AudioEngine.opts()+'</select><label for="audioSurah">السورة</label><select id="audioSurah">'+surahs+'</select>'+verseField+'</div><p class="muted">'+(chapterOnly?'التسجيل بصوت '+esc(r.name)+' متاح كسورة كاملة فقط، ولا يدعم الانتقال إلى آية محددة. عدد السور المتاحة: '+num(r.chapters.length)+'.':(r.type==='clip'?'مقاطع صوتية محددة للآيات. قد يتطلب تجهيز المقطع إعادة المحاولة.':'تسجيلات مستقلة لكل آية بصوت '+esc(r.name)+'.'))+'</p><div class="chips">'+playButtons+'</div></section><section class="audio-card audio-download"><h2>الاستماع دون إنترنت</h2><div class="chips"><button class="btn primary" id="downloadSurah">'+uiIcon('download')+' تنزيل السورة</button><button class="btn" id="cancelDownload" disabled>إيقاف</button><button class="btn" id="checkAudio">الملفات المحفوظة</button></div><div class="progressbar"><div id="downloadProgress"></div></div><p class="download-status" id="downloadStatus">'+(chapterOnly?'قد يمنع مصدر بعض التسجيلات التخزين في المتصفح.':'اختر السورة لتنزيل آياتها على جهازك.')+'</p></section><details class="audio-card audio-advanced"><summary>خيارات التشغيل</summary><div class="audio-fields"><label for="playbackSpeed">السرعة</label><select id="playbackSpeed">'+[[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']].map(([v,label])=>'<option value="'+v+'" '+(prefs.speed===v?'selected':'')+'>'+label+'</option>').join('')+'</select><label for="repeatCount">التكرار</label><select id="repeatCount">'+[[1,'مرة'],[3,'3 مرات'],[5,'5 مرات'],[0,'دائمًا']].map(([v,label])=>'<option value="'+v+'" '+(prefs.repeat===v?'selected':'')+'>'+label+'</option>').join('')+'</select><label for="playbackVolume">الصوت</label><input id="playbackVolume" type="range" min="0" max="1" step=".05" value="'+prefs.volume+'"></div></details></div>';
+ $('content').innerHTML='<div class="page-intro"><span class="overline">المكتبة الصوتية</span><h2>التلاوات</h2><p>اختر القارئ والسورة، ثم طريقة الاستماع.</p></div><div class="audio-layout"><section class="audio-card audio-selection"><div class="audio-reader-heading"><span class="feature-icon">'+uiIcon('audio')+'</span><div><h3>'+esc(r.name)+'</h3><small class="muted">'+(chapterOnly?'سورة كاملة':'يدعم الآيات')+' · '+num(AudioEngine.RECITERS.length)+' قارئًا</small></div></div><div class="audio-fields"><label for="readerSelect">القارئ</label><select id="readerSelect">'+AudioEngine.opts()+'</select><label for="audioSurah">السورة</label><select id="audioSurah">'+surahs+'</select>'+verseField+'</div><p class="muted">'+(chapterOnly?'التسجيل بصوت '+esc(r.name)+' متاح كسورة كاملة فقط، ولا يدعم الانتقال إلى آية محددة. عدد السور المتاحة: '+num(r.chapters.length)+'.':(r.type==='clip'?'مقاطع صوتية محددة للآيات. قد يتطلب تجهيز المقطع إعادة المحاولة.':'تسجيلات مستقلة لكل آية بصوت '+esc(r.name)+'.'))+'</p><div class="chips">'+playButtons+'</div></section><section class="audio-card audio-download"><h2>الاستماع دون إنترنت</h2><div id="bulkAudio"></div><div class="chips"><button class="btn primary" id="downloadSurah">'+uiIcon('download')+' تنزيل السورة</button><button class="btn" id="cancelDownload" disabled>إيقاف</button><button class="btn" id="checkAudio">الملفات المحفوظة</button></div><div class="progressbar"><div id="downloadProgress"></div></div><p class="download-status" id="downloadStatus">'+(chapterOnly?'قد يمنع مصدر بعض التسجيلات التخزين في المتصفح.':'اختر السورة لتنزيل آياتها على جهازك.')+'</p></section><details class="audio-card audio-advanced"><summary>خيارات التشغيل</summary><div class="audio-fields"><label for="playbackSpeed">السرعة</label><select id="playbackSpeed">'+[[.75,'0.75×'],[1,'1×'],[1.25,'1.25×'],[1.5,'1.5×'],[2,'2×']].map(([v,label])=>'<option value="'+v+'" '+(prefs.speed===v?'selected':'')+'>'+label+'</option>').join('')+'</select><label for="repeatCount">التكرار</label><select id="repeatCount">'+[[1,'مرة'],[3,'3 مرات'],[5,'5 مرات'],[0,'دائمًا']].map(([v,label])=>'<option value="'+v+'" '+(prefs.repeat===v?'selected':'')+'>'+label+'</option>').join('')+'</select><label for="playbackVolume">الصوت</label><input id="playbackVolume" type="range" min="0" max="1" step=".05" value="'+prefs.volume+'"></div></details></div>';
 }
 
 const QCF_OFFLINE_CACHE='wird-qcf-v6';
@@ -452,7 +453,7 @@ async function init(){
    const res=await fetch('./data/mushaf/verse-page-index.json');
    if(res.ok){const idx=await res.json();if(idx.version===1&&idx.firstByPage?.length===604&&idx.overrides)state.qcfIndex=idx;}
   }catch{}
-  route();
+  route();OfflineKit.startAuto();
  }catch(e){$('content').innerHTML='<div class="empty">تعذر تشغيل الموقع: '+esc(e.message)+'<p>افتح الموقع أثناء الاتصال بالإنترنت ثم أعد المحاولة.</p></div>'}
  if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }

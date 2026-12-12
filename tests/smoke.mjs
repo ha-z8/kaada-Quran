@@ -14,6 +14,7 @@ const server=http.createServer((req,res)=>{
 await new Promise(resolve=>server.listen(39393,'127.0.0.1',resolve));
 const browser=await chromium.launch({headless:true});
 const ctx=await browser.newContext({viewport:{width:1280,height:820}});
+await ctx.addInitScript(()=>{if(localStorage.getItem('test-auto-initialized')===null){localStorage.setItem('test-auto-initialized','1');localStorage.setItem('quran:auto-save','off')}});
 const page=await ctx.newPage(),errors=[];
 page.on('pageerror',e=>errors.push(e.message));
 const BASE='http://127.0.0.1:39393';
@@ -210,7 +211,7 @@ try{
  const q=JSON.parse(fs.readFileSync(path.join(ROOT,'data/quran.json'),'utf8'));
  await ctx.route('https://quranenc.com/api/v1/translation/sura/arabic_moyassar/**',route=>{const s=Number(new URL(route.request().url()).pathname.split('/').pop());return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:q[s-1].verses.map(v=>({sura:String(s),aya:String(v.id),translation:'TEST FIXTURE ONLY '+s+':'+v.id,footnotes:''}))}})});
  await ctx.route('https://api.aladhan.com/v1/calendarByCity/**',route=>{const u=new URL(route.request().url()),[y,m]=u.pathname.split('/').slice(-2).map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:Array.from({length:days},(_,i)=>({date:{gregorian:{date:String(i+1).padStart(2,'0')+'-'+String(m).padStart(2,'0')+'-'+y}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}))}})});
- await open('#settings');await page.locator('#saveOffline').click();
+ await open('#settings');await page.locator('#autoSaveContent').check();
  await page.waitForFunction(()=>document.querySelector('#offlineProgressText')?.textContent.includes('اكتمل حفظ هذه البيانات'),null,{timeout:150000});
  const counts=await page.evaluate(async()=>Promise.all(['quran-page-layout-v1','quran-tafsir-moyassar-v1','quran-prayer-calendar-v1'].map(async n=>(await(await caches.open(n)).keys()).length)));
  assert.deepEqual(counts,[604,114,12],'Full offline package cache inventory');
@@ -229,6 +230,8 @@ try{
  assert.equal(await page.locator('.plain-verse').count(),200,'Offline Quran complete');
  await open('#adhkar');await page.locator('.dhikr-card').first().waitFor();
  await open('#fatwa');assert.equal(await page.locator('.fatwa-card').count(),25,'Fatwa index available offline');
+ await open('#storage');await page.locator('.storage-item').first().waitFor();assert.match(await page.locator('#storageInventory').innerText(),/604 \/ 604/);assert.equal(await page.locator('#bulkList [data-bulk-sura]').count(),114);await page.locator('#bulkAll').click();await page.waitForFunction(()=>document.querySelectorAll('#bulkList input:checked').length===114);await page.locator('#bulkNone').click();
+ await open('#fatwa');assert.equal(await page.locator('.fatwa-answer').count(),10);await page.locator('.fatwa-answer summary').first().click();assert.ok(await page.locator('.fatwa-answer[open] p').first().isVisible());
  await ctx.setOffline(false);
 
  for(const width of [320,375,390,430,768,1280]){
