@@ -64,6 +64,8 @@ try{
  await page.locator('#mainSearch').fill('قل');
  await page.locator('.search-suggestion mark').first().waitFor();
  assert.equal(await page.locator('.search-suggestion mark').evaluateAll(nodes=>nodes.some(n=>/^\p{M}/u.test(n.textContent)||/^\p{M}/u.test(n.nextSibling?.textContent||''))),false,'Never split Arabic marks across search highlights');
+ await page.locator('#mainSearch').fill('٢:٢٥٥');
+ await page.locator('.search-suggestion[data-open="2:255"]').waitFor();
  await page.locator('#mainSearch').fill('2:255');
  await page.locator('.search-suggestion[data-open="2:255"]').waitFor();
 
@@ -128,6 +130,7 @@ try{
  await page.locator('#hisnSearch').fill('الصباح');
  await page.waitForTimeout(500);
  assert.ok((await page.locator('.chapter-button').count())>=1,'Hisn search');
+ await page.locator('#hisnSearch').fill('zzzzzz-not-found');await page.waitForTimeout(350);assert.equal(await page.locator('.dhikr-card').count(),0,'No unrelated chapter on empty result');
 
  await open('#tasbih');
  await page.locator('[data-tasbih-add]').click();
@@ -148,6 +151,7 @@ try{
  assert.equal(await page.locator('#readerSelect').inputValue(),'ar.sudais','Default Sudais reader');
  const extra=await page.locator('#readerSelect option').evaluateAll(nodes=>nodes.find(x=>x.textContent.includes('خالد الجليل'))?.value);
  await page.locator('#readerSelect').selectOption(extra);
+ await page.reload();await page.locator('#readerSelect').waitFor();assert.equal(await page.locator('#readerSelect').inputValue(),extra,'Saved extra reciter survives reload');
  await page.locator('[data-audiomode="surah"]').waitFor();
  assert.equal(await page.locator('[data-audiomode="one"]').count(),0,'Whole-surah recorder must not promise single ayah playback');
  assert.equal(await page.locator('#audioAyah').count(),0,'No impossible seek-to-ayah for full-surah audio');

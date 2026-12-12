@@ -7,7 +7,9 @@ const dayKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()
 function get(k,defaultValue){for(const name of ['wird5:'+k,'wird4:'+k])try{const raw=localStorage.getItem(name);if(raw!==null)return JSON.parse(raw)}catch{}return defaultValue}
 function save(k,v){try{localStorage.setItem('wird5:'+k,JSON.stringify(v))}catch{}}
 const state={quran:[],hisn:[],flat:[],pages:[],qcfIndex:null,view:'home',surah:1,ayah:1,page:1,chapter:0,hisnFilter:'all',hisnSearch:'',mode:(()=>{const saved=get('mode','plain');return ['mushaf','plain','verses'].includes(saved)?saved:'plain'})(),font:(()=>{const f=get('font','Naskh');return f==='Naskh'?f:'Naskh'})(),size:get('size',32),dark:get('dark',false),marks:get('marks',[]),last:get('last',{s:1,a:1}),fav:get('fav',[]),counts:get('counts-day-'+dayKey(),{}),reciter:get('reciter','ar.sudais'),selected:null,search:'',searchTarget:null,playing:null};
-if(!AudioEngine.RECITERS.some(r=>r.id===state.reciter)){state.reciter='ar.sudais';save('reciter',state.reciter);}
+// Validate the saved reader only after loading the full catalog.
+let countsDate=dayKey();
+function refreshCounts(){const d=dayKey();if(countsDate!==d){countsDate=d;state.counts=get('counts-day-'+d,{})}}
 let toastTimeout;
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').hidden=true,3200)}
 const surah=s=>state.quran[Number(s)-1];
@@ -46,21 +48,23 @@ function go(view,s,a){
  window.scrollTo(0,0);
 }
 function route(){
- document.body.classList.remove('reading-focus');closeMoreMenu();
+ document.body.classList.remove('reading-focus');closeMoreMenu();closeDrawer();
+ const integer=(n,fallback,min,max)=>Math.max(min,Math.min(max,Math.trunc(Number(n)||fallback)));
  const parts=location.hash.slice(1).split('/'),v=parts[0];
  if(v==='page'){
-  state.view='quran';state.page=Math.max(1,Math.min(604,Number(parts[1])||1));
+  state.view='quran';state.page=integer(parts[1],1,1,604);
   const exact=state.qcfIndex?.firstByPage?.[state.page-1];const first=state.pages[state.page][0];state.surah=exact?.[0]||first?.s||1;state.ayah=exact?.[1]||first?.id||1;
  }else if(v==='quran'){
-  state.view='quran';state.surah=Math.max(1,Math.min(114,Number(parts[1])||state.last.s||1));
-  state.ayah=Math.max(1,Math.min(surah(state.surah)?.verses.length||1,Number(parts[2])||1));
+  state.view='quran';state.surah=integer(parts[1],state.last.s||1,1,114);
+  state.ayah=integer(parts[2],1,1,surah(state.surah)?.verses.length||1);
   state.page=printedPage(state.surah,state.ayah);
  }else state.view=['home','library','plan','qibla','adhkar','audio','saved','tasbih','settings','sources','prayer'].includes(v)?v:'home';
  render();
+ if(state.view==='quran'&&v==='quran'){const key='ayah-'+state.surah+'-'+state.ayah;requestAnimationFrame(()=>{const node=$(key);if(node&&state.view==='quran'&&state.ayah>1)node.scrollIntoView({block:'center',behavior:'auto'})})}
 }
 function render(){
  if(!state.quran.length||!state.hisn.length)return;
- look();head();document.body.dataset.screen=state.view;
+ refreshCounts();look();head();document.body.dataset.screen=state.view;
  if(state.view==='home'){renderHome();PrayerView.render('homePrayer');CalendarView.render('homeCalendar');DailyDevotion.render();}
  if(state.view==='library')renderLibrary();
  if(state.view==='plan')WorshipTools.plan();
@@ -81,7 +85,7 @@ function surahCards(){
 
 function qSearch(q,max=100){
  const key=norm(q);if(!key)return [];
- const exact=String(q).trim().match(/^([0-9]{1,3})\s*[:：]\s*([0-9]{1,3})$/);
+ const exact=String(q).replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=1776?1776:1632))).trim().match(/^([0-9]{1,3})\s*[:：]\s*([0-9]{1,3})$/);
  if(exact){const v=verse(+exact[1],+exact[2]);return v?[{...v,s:+exact[1]}]:[]}
  const terms=key.split(' ').filter(Boolean),found=[];
  for(const c of state.quran){if(norm(c.name).includes(key))found.push({type:'surah',s:c.id,name:c.name,rank:0})}
@@ -189,7 +193,7 @@ async function upgradeMushaf(page){
  lines.push('<div class="printed-line'+(line.centered?' centered':'')+'">'+html+'</div>');
  }
  if(markers.size!==canonical.size||[...canonical.keys()].some(k=>!markers.has(k)))return;
- target.innerHTML=lines.join('');target.dataset.lineLayout='source-aligned';paintVerses();
+ target.innerHTML=lines.join('');target.dataset.lineLayout='source-aligned';paintVerses();if(state.ayah>1&&state.page===page)$('ayah-'+state.surah+'-'+state.ayah)?.scrollIntoView({block:'center',behavior:'auto'});
  }catch{/* Preserve canonical fallback. */}
 }
 function plainVerseHtml(v,s){
@@ -224,21 +228,21 @@ function renderQuran(){
 function dhikrGoal(v){return Math.max(1,Number.parseInt(v.count,10)||1)}
 function renderHisn(){
  if(state.devotion==='khatm'||state.devotion==='books'){DailyDevotion.library(state.devotion);return;}
- const completedToday=Object.values(state.counts).filter(n=>Number(n)>0).length;
+ const completedToday=Object.entries(state.counts).filter(([key,n])=>{const [g,i]=key.split(':').map(Number),v=state.hisn[g]?.items[i];return v&&Number(n)>=dhikrGoal(v)}).length;
  const progressCard='<div class="hisn-today"><span class="hisn-today-icon">✺</span><span><b>أذكار اليوم</b><small>العدّاد يبدأ من جديد كل يوم، والتقدم محفوظ على جهازك.</small></span><strong>'+num(completedToday)+' ذكرًا</strong></div>';
  const filters=[['all','جميع الأبواب'],['الصباح','الصباح'],['المساء','المساء'],['النوم','النوم'],['الصلاة','الصلاة'],['fav','المفضلة']];
  const tabs='<div class="chips">'+filters.map(f=>'<button class="btn small '+(state.hisnFilter===f[0]?'flat':'')+'" data-filter="'+f[0]+'" aria-pressed="'+(state.hisnFilter===f[0])+'">'+f[1]+'</button>').join('')+'</div>';
- const found=state.hisn.map((c,i)=>({...c,i})).filter(c=>(state.hisnFilter==='all'||state.hisnFilter==='fav'||norm(c.title).includes(norm(state.hisnFilter)))&&(!state.hisnSearch||norm(c.title).includes(norm(state.hisnSearch))||c.items.some(v=>norm(v.text).includes(norm(state.hisnSearch)))));
+ const found=state.hisn.map((c,i)=>({...c,i})).filter(c=>(state.hisnFilter==='all'||(state.hisnFilter==='fav'?c.items.some((_,i)=>state.fav.includes(c.i+':'+i)):norm(c.title).includes(norm(state.hisnFilter))))&&(!state.hisnSearch||norm(c.title).includes(norm(state.hisnSearch))||c.items.some(v=>norm(v.text).includes(norm(state.hisnSearch)))));
  if(found.length&&!found.some(c=>c.i===state.chapter))state.chapter=found[0].i;
  const list=found.map(c=>'<button class="chapter-button '+(c.i===state.chapter?'active':'')+'" data-chapter="'+c.i+'">'+esc(c.title)+' <small class="muted">('+num(c.items.length)+')</small></button>').join('');
  const c=state.hisn[state.chapter];
  const chapterDone=c.items.filter((v,i)=>(Number(state.counts[state.chapter+':'+i])||0)>=dhikrGoal(v)).length;
- const items=c.items.map((v,i)=>({...v,i})).filter(v=>(state.hisnFilter!=='fav'||state.fav.includes(state.chapter+':'+v.i))&&(!state.hisnSearch||norm(c.title).includes(norm(state.hisnSearch))||norm(v.text).includes(norm(state.hisnSearch))));
+ const items=(found.length?c.items:[]).map((v,i)=>({...v,i})).filter(v=>(state.hisnFilter!=='fav'||state.fav.includes(state.chapter+':'+v.i))&&(!state.hisnSearch||norm(c.title).includes(norm(state.hisnSearch))||norm(v.text).includes(norm(state.hisnSearch))));
  const cards=items.map(v=>{
   const id=state.chapter+':'+v.i,goal=dhikrGoal(v),count=Math.min(goal,Number(state.counts[id])||0),complete=count>=goal;
   return '<article class="dhikr-card '+(complete?'done':'')+'"><div class="tag">الذكر '+num(v.i+1)+' <span class="pill">'+(complete?'✓ مكتمل':'المطلوب '+num(goal))+'</span></div><div class="dhikr-text">'+esc(v.text)+'</div><p class="dhikr-ref">'+esc(v.reference||'لا يوجد مرجع مذكور')+'</p><div class="count-row"><button class="btn primary count-button" data-count="'+id+'" '+(complete?'disabled':'')+'>'+(complete?'✓ أُكمل الذكر':'اضغط للعدّ')+' <strong>'+num(count)+' / '+num(goal)+'</strong></button><button class="btn small" data-reset="'+id+'">إعادة</button><button class="btn small" data-fav="'+id+'">'+(state.fav.includes(id)?'★ محفوظ':'☆ حفظ')+'</button><button class="btn small" data-copydhikr="'+id+'">نسخ</button></div></article>';
  }).join('');
- $('content').innerHTML='<div class="section-head"><h2>حصن المسلم</h2><div class="chips"><button class="btn small" data-devotion="books">مكتبة الأذكار</button><button class="btn small" data-devotion="khatm">أدعية الختم</button></div><span>'+num(state.hisn.length)+' بابًا · '+num(state.hisn.reduce((a,c)=>a+c.items.length,0))+' ذكرًا</span></div>'+progressCard+tabs+'<div class="two-col"><aside class="panel"><input id="hisnSearch" class="input" placeholder="ابحث في الأذكار…" value="'+esc(state.hisnSearch)+'"><div class="chapter-list">'+(list||'<div class="empty">لا توجد نتائج</div>')+'</div></aside><section><div class="section-head"><h2>'+esc(c.title)+'</h2><span>'+num(chapterDone)+' / '+num(c.items.length)+' مكتمل</span></div>'+(cards||'<div class="empty">لا توجد أذكار مطابقة</div>')+'</section></div>';
+ $('content').innerHTML='<div class="section-head"><h2>حصن المسلم</h2><div class="chips"><button class="btn small" data-devotion="books">مكتبة الأذكار</button><button class="btn small" data-devotion="khatm">أدعية الختم</button></div><span>'+num(state.hisn.length)+' بابًا · '+num(state.hisn.reduce((a,c)=>a+c.items.length,0))+' ذكرًا</span></div>'+progressCard+tabs+'<div class="two-col"><aside class="panel"><input id="hisnSearch" class="input" placeholder="ابحث في الأذكار…" value="'+esc(state.hisnSearch)+'"><div class="chapter-list">'+(list||'<div class="empty">لا توجد نتائج</div>')+'</div></aside><section><div class="section-head"><h2>'+(found.length?esc(c.title):'لا توجد نتائج')+'</h2><span>'+(found.length?num(chapterDone)+' / '+num(c.items.length)+' مكتمل':'')+'</span></div>'+(cards||'<div class="empty">لا توجد أذكار مطابقة</div>')+'</section></div>';
 }
 function renderAudio(){
  const r=AudioEngine.reciter(),prefs=AudioEngine.getPreferences(),chapterOnly=r.type==='surah';
@@ -327,17 +331,17 @@ function handleClick(e){
  if(t.dataset.devotion){const v=t.dataset.devotion;state.devotion=['khatm','books'].includes(v)?v:null;state.hisnSearch='';state.hisnFilter=({morning:'الصباح',evening:'المساء',sleep:'النوم',prayers:'الصلاة'})[v]||'all';go('adhkar');return}
  if(t.dataset.go){state.devotion=null;go(t.dataset.go);return}
  if(t.hasAttribute('data-tasbih-add')||t.hasAttribute('data-tasbih-minus')||t.hasAttribute('data-tasbih-reset')||t.hasAttribute('data-tasbih-next')){const selected=get('tasbih-selection',0),counts=get('tasbih-counts',{});if(t.hasAttribute('data-tasbih-next'))save('tasbih-selection',(selected+1)%TASBIH_ITEMS.length);else if(t.hasAttribute('data-tasbih-reset'))counts[selected]=0;else if(t.hasAttribute('data-tasbih-minus'))counts[selected]=Math.max(0,(counts[selected]||0)-1);else{counts[selected]=(counts[selected]||0)+1;const today=new Date().toLocaleDateString('en-CA'),daily=get('tasbih-daily',{date:today,total:0});save('tasbih-daily',{date:today,total:(daily.date===today?daily.total:0)+1});if(navigator.vibrate)navigator.vibrate(15)}save('tasbih-counts',counts);render();return}
- if(t.dataset.surah){go('quran',Number(t.dataset.surah),1);return}
- if(t.hasAttribute('data-resume')){go('quran',state.last.s,state.last.a);return}
+ if(t.dataset.surah){state.searchTarget=null;go('quran',Number(t.dataset.surah),1);return}
+ if(t.hasAttribute('data-resume')){state.searchTarget=null;go('quran',state.last.s,state.last.a);return}
  if(t.dataset.open){const v=pair(t.dataset.open);if(v){state.searchTarget=t.dataset.open;go('quran',v.s,v.a);requestAnimationFrame(()=>requestAnimationFrame(()=>paintVerses(true)))}return}
  if(t.dataset.ayah){const v=pair(t.dataset.ayah);if(v)openDrawer(v.s,v.a);return}
  if(t.dataset.mark){const v=pair(t.dataset.mark);if(v)mark(v.s,v.a);return}
  if(t.dataset.page){location.hash='#page/'+Math.max(1,Math.min(604,state.page+Number(t.dataset.page)));return}
  if(t.dataset.size){state.size=Math.max(22,Math.min(46,state.size+Number(t.dataset.size)));save('size',state.size);render();return}
- if(t.dataset.filter){state.hisnFilter=t.dataset.filter;render();return}
+ if(t.dataset.filter){state.hisnFilter=t.dataset.filter;state.hisnSearch='';render();return}
  if(t.dataset.chapter){state.chapter=Number(t.dataset.chapter);render();return}
- if(t.dataset.count){const k=t.dataset.count,[g,i]=k.split(':').map(Number),v=state.hisn[g].items[i];state.counts[k]=Math.min(dhikrGoal(v),(Number(state.counts[k])||0)+1);save('counts-day-'+dayKey(),state.counts);render();return}
- if(t.dataset.reset){state.counts[t.dataset.reset]=0;save('counts-day-'+dayKey(),state.counts);render();return}
+ if(t.dataset.count){refreshCounts();const k=t.dataset.count,[g,i]=k.split(':').map(Number),v=state.hisn[g].items[i];state.counts[k]=Math.min(dhikrGoal(v),(Number(state.counts[k])||0)+1);save('counts-day-'+dayKey(),state.counts);render();return}
+ if(t.dataset.reset){refreshCounts();state.counts[t.dataset.reset]=0;save('counts-day-'+dayKey(),state.counts);render();return}
  if(t.dataset.fav){const k=t.dataset.fav;state.fav=state.fav.includes(k)?state.fav.filter(x=>x!==k):[...state.fav,k];save('fav',state.fav);render();return}
  if(t.dataset.copydhikr){const [g,i]=t.dataset.copydhikr.split(':').map(Number);navigator.clipboard.writeText(state.hisn[g].items[i].text).then(()=>toast('تم نسخ الذكر')).catch(()=>toast('تعذر النسخ'));return}
  if(t.dataset.playmode){if(state.selected)AudioEngine.start(state.selected.s,state.selected.a,t.dataset.playmode);return}
@@ -371,12 +375,12 @@ function events(){
   else if(t.id==='playbackSpeed'){AudioEngine.setSpeed(Number(t.value))}
   else if(t.id==='repeatCount'){AudioEngine.setRepeat(Number(t.value))}
   else if(t.id==='playbackVolume'){AudioEngine.setVolume(Number(t.value))}
-  else if(t.id==='audioAyah'){state.ayah=Math.max(1,Math.min(surah(state.surah).verses.length,Number(t.value)||1))}
+  else if(t.id==='audioAyah'){state.ayah=Math.max(1,Math.min(surah(state.surah).verses.length,Math.trunc(Number(t.value)||1)));t.value=state.ayah}
  });
  let pending;
  document.addEventListener('input',e=>{
   if(e.target.id==='mainSearch'){state.search=e.target.value;clearTimeout(pending);pending=setTimeout(qSuggestions,90)}
-  if(e.target.id==='hisnSearch'){state.hisnSearch=e.target.value;const pos=e.target.selectionStart;clearTimeout(pending);pending=setTimeout(()=>{render();const input=$('hisnSearch');input?.focus();input?.setSelectionRange(pos,pos)},240)}
+  if(e.target.id==='hisnSearch'){state.hisnSearch=e.target.value;const pos=e.target.selectionStart;clearTimeout(pending);pending=setTimeout(()=>{if(state.view!=='adhkar')return;render();const input=$('hisnSearch');input?.focus();input?.setSelectionRange(pos,pos)},240)}
  });
  $('navMore').onclick=()=>{const more=$('navMore'),extra=$('navExtra');const isOpen=extra.classList.toggle('open');more.setAttribute('aria-expanded',String(isOpen))};
  $('theme').onclick=()=>{state.dark=!state.dark;save('dark',state.dark);look()};
@@ -385,9 +389,9 @@ function events(){
  $('drawerLast').onclick=()=>{if(!state.selected)return;state.last=state.selected;save('last',state.last);toast('تم حفظ موضع القراءة');closeDrawer()};
  $('drawerCopy').onclick=()=>{if(!state.selected)return;navigator.clipboard.writeText(basmala({...verse(state.selected.s,state.selected.a),s:state.selected.s}).text).then(()=>{toast('تم نسخ الآية');closeDrawer()}).catch(()=>toast('تعذر النسخ'))};
  // Verse action buttons are handled once by the delegated document click listener.
- document.addEventListener('click',e=>{if(!e.target.closest('.smart-search')){const list=$('searchSuggestions');if(list)list.hidden=true}});
+ document.addEventListener('click',e=>{if(!e.target.closest('.smart-search')){const list=$('searchSuggestions');if(list)list.hidden=true;$('mainSearch')?.setAttribute('aria-expanded','false')}if(!e.target.closest('.horizontal-nav'))closeMoreMenu()});
  document.addEventListener('focusin',e=>{if(e.target.id==='mainSearch')qSuggestions()});
- document.addEventListener('keydown',e=>{if(state.view==='tasbih'&&e.code==='Space'&&!e.repeat&&!e.target.closest('button,input,select,textarea')){e.preventDefault();document.querySelector('[data-tasbih-add]')?.click();return}if(e.target.id==='mainSearch'&&e.key==='Enter'){e.preventDefault();searchView(e.target.value);return}if(e.target.id==='mainSearch'&&e.key==='ArrowDown'){const option=document.querySelector('.search-suggestion');if(option){e.preventDefault();option.focus()}return}if(e.key==='Escape'){const list=$('searchSuggestions');if(list)list.hidden=true}if(e.key==='Escape')closeDrawer();if((e.key==='Enter'||e.key===' ')&&e.target.matches('.ayah,.plain-verse,.printed-word')){e.preventDefault();e.target.click()}});
+ document.addEventListener('keydown',e=>{if(state.view==='tasbih'&&e.code==='Space'&&!e.repeat&&!e.target.closest('button,input,select,textarea')){e.preventDefault();document.querySelector('[data-tasbih-add]')?.click();return}if(e.target.id==='mainSearch'&&e.key==='Enter'){e.preventDefault();searchView(e.target.value);return}if(e.target.id==='mainSearch'&&e.key==='ArrowDown'){const option=document.querySelector('.search-suggestion');if(option){e.preventDefault();option.focus()}return}if(e.key==='Escape'){const list=$('searchSuggestions');if(list)list.hidden=true}if(e.key==='Escape'){closeDrawer();closeMoreMenu();document.body.classList.remove('reading-focus');const b=$('focusReader');if(b){b.textContent='تركيز';b.setAttribute('aria-pressed','false')}}if((e.key==='Enter'||e.key===' ')&&e.target.matches('.ayah,.plain-verse,.printed-word')){e.preventDefault();e.target.click()}});
  window.addEventListener('hashchange',()=>{if(!location.hash.startsWith('#adhkar'))state.devotion=null;route()});
 }
 window.W={state,render,closeDrawer,save,toast,num,printedPage,followAudio,updateDrawerAudio};
@@ -411,6 +415,8 @@ async function init(){
    const res=await fetch('./data/reciters-extra.json');
    if(res.ok){const catalog=await res.json();AudioEngine.setExtras(catalog.reciters)}
   }catch{}
+  if(!AudioEngine.RECITERS.some(r=>r.id===state.reciter)){state.reciter='ar.sudais';save('reciter',state.reciter)}
+  if(!Array.isArray(state.marks))state.marks=[];if(!Array.isArray(state.fav))state.fav=[];if(!state.counts||typeof state.counts!=='object')state.counts={};state.size=Math.max(22,Math.min(46,Number(state.size)||32));
   if(!verse(state.last?.s,state.last?.a))state.last={s:1,a:1};
   try{
    const res=await fetch('./data/mushaf/verse-page-index.json');
