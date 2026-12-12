@@ -26,6 +26,10 @@ try{
  await open('');
  await page.locator('.prayer-hour strong').first().waitFor();
  await page.locator('.home-layout').waitFor();
+ assert.match(await page.locator('#prayerStatus').innerText(),/الطائف/);
+ assert.ok((await page.locator('#siteHijri').innerText()).length>4);assert.ok((await page.locator('#siteGregorian').innerText()).length>4);assert.match(await page.locator('#siteClockPeriod').innerText(),/^[صم]$/);
+ assert.equal(await page.locator('#nav > a[data-view="fatwa"]').count(),1);
+ assert.ok(await page.locator('.brand-emblem').evaluate(el=>el.getBoundingClientRect().width>=70));
  assert.equal(await page.locator('.topbar .settings-link').count(),0);assert.equal(await page.locator('#navExtra [data-view="settings"] svg[data-icon="settings"]').count(),1);
  assert.equal(await page.locator('#theme svg[data-icon="moon"]').count(),1);
  await page.locator('#theme').click();assert.equal(await page.locator('#theme svg[data-icon="sun"]').count(),1);await page.locator('#theme').click();
@@ -197,7 +201,7 @@ try{
  await page.unroute('https://everyayah.com/data/**');
 
 
- await open('#settings');await page.locator('#settingsFont').waitFor();
+ await open('#settings');await page.locator('#settingsFont').waitFor();await page.locator('#saveOffline').waitFor();
  await page.locator('#settingsMode').selectOption('plain');
  await open('#fatwa');await page.locator('.fatwa-card').first().waitFor();assert.equal(await page.locator('.fatwa-card').count(),25);await page.locator('#fatwaScholar').selectOption('ابن عثيمين');assert.equal(await page.locator('.fatwa-card').count(),9);await page.locator('#fatwaSearch').fill('zzzz-no-result');assert.equal(await page.locator('.fatwa-card').count(),0);
  await open('#adhkar');await page.locator('[data-devotion="riyadh"]').click();assert.equal(await page.locator('[data-extra]').count(),6);
@@ -212,6 +216,7 @@ try{
  await page.locator('.plain-reader').waitFor();
  assert.equal(await page.locator('.plain-verse').count(),200,'Offline Quran complete');
  await open('#adhkar');await page.locator('.dhikr-card').first().waitFor();
+ await open('#fatwa');assert.equal(await page.locator('.fatwa-card').count(),25,'Fatwa index available offline');
  await ctx.setOffline(false);
 
  for(const width of [320,375,390,430,768,1280]){
