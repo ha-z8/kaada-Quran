@@ -24,7 +24,7 @@ try{
  await ctx.route('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255',route=>{tafsirRequests++;return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:{sura:'2',aya:'255',translation:'TEST FIXTURE ONLY',footnotes:''}}})});
  await ctx.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{const date=new URL(route.request().url()).pathname.split('/').pop();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}})});
  await open('');
- await page.locator('.prayer-row').first().waitFor();
+ await page.locator('.prayer-hour strong').first().waitFor();
  await page.locator('.home-layout').waitFor();
  assert.equal(await page.locator('.surah-card').count(),0,'Home must not duplicate Quran index');
  await page.locator('#homePrayer #prayerTimes').waitFor();
@@ -84,14 +84,16 @@ try{
  assert.equal(tafsirRequests,1,'Tafsir fetched for selected verse');
  await page.locator('#studyAsbab').click();
  assert.match(await page.locator('#studyPanel').innerText(),/لم تُضف رواية موثقة/);
+ await page.locator('#drawerHome').click();
  await page.locator('#drawerClose').click();
+ await open('#rotation');await page.locator('.rotation-item').first().waitFor();assert.match(await page.locator('.rotation-item').first().innerText(),/البقرة/);
  await ctx.unroute('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255');
  await open('#settings');
 
  await page.locator('#prayerCity').fill('الخرج');
  await page.locator('#prayerManual').click();
  await open('#prayer');
- await page.locator('.prayer-row').first().waitFor();
+ await page.locator('.prayer-hour strong').first().waitFor();
  assert.equal(await page.locator('.prayer-row').count(),6,'Prayer time fixture rows');
  assert.equal(await page.locator('.prayer-hour strong').nth(3).innerText(),'3:00','12-hour Asr display');
  assert.equal(await page.locator('.prayer-hour small').nth(3).innerText(),'م');
@@ -149,7 +151,7 @@ try{
  assert.equal(readers.length,21,'Exact requested reciter allowlist');
  assert.ok(!readers.some(n=>/الحصري|المنشاوي|عبدالباسط|فارس عباد|إسلام صبحي/.test(n)),'Unrequested reciters excluded');
  assert.equal(await page.locator('#readerSelect').inputValue(),'ar.sudais','Default Sudais reader');
- const extra=await page.locator('#readerSelect option').evaluateAll(nodes=>nodes.find(x=>x.textContent.includes('خالد الجليل'))?.value);
+ const extra=await page.locator('#readerSelect option').evaluateAll(nodes=>nodes.find(x=>x.textContent.includes('محمد اللحيدان'))?.value);
  await page.locator('#readerSelect').selectOption(extra);
  await page.reload();await page.locator('#readerSelect').waitFor();assert.equal(await page.locator('#readerSelect').inputValue(),extra,'Saved extra reciter survives reload');
  await page.locator('[data-audiomode="surah"]').waitFor();

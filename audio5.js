@@ -96,12 +96,13 @@ const RECITERS=[
   }
 ];
 const EXTRA_ALLOW=new Set(["mp3quran-20","mp3quran-217","mp3quran-221","mp3quran-107","mp3quran-137","mp3quran-21136","mp3quran-243","mp3quran-254"]);
+const CLIP_RECITERS={"mp3quran-20":"khalid-jalil","mp3quran-137":"ahmad-humaid","mp3quran-217":"bandar-baleela","mp3quran-221":"raad-kurdi","mp3quran-243":"abdullah-mousa"};
 function setExtras(list){
  if(!Array.isArray(list))return;
  for(const raw of list){
   if(!raw||!EXTRA_ALLOW.has(raw.id)||!/^mp3quran-\d+$/.test(raw.id)||!/^https:\/\//.test(raw.server)||!Array.isArray(raw.chapters))continue;
   if(RECITERS.some(r=>r.id===raw.id))continue;
-  RECITERS.push({id:raw.id,name:String(raw.name),type:'surah',server:raw.server,chapters:raw.chapters.filter(n=>Number.isInteger(n)&&n>=1&&n<=114)});
+  RECITERS.push({id:raw.id,name:String(raw.name),type:CLIP_RECITERS[raw.id]?'clip':'surah',clip:CLIP_RECITERS[raw.id],server:raw.server,chapters:raw.chapters.filter(n=>Number.isInteger(n)&&n>=1&&n<=114)});
  }
 }
 const surahURL=(r,n)=>r?.type==='surah'&&r.chapters.includes(Number(n))?r.server+String(n).padStart(3,'0')+'.mp3':null;
@@ -111,8 +112,8 @@ const el=id=>document.getElementById(id);
 const settings=()=>window.W;
 const reciter=()=>RECITERS.find(r=>r.id===settings()?.state.reciter)||RECITERS[0];
 const localFile=(r,v)=>'./offline-audio/'+r.folder+'/'+String(v.s).padStart(3,'0')+String(v.id).padStart(3,'0')+'.mp3';
-const fileURL=(r,v,rate=r.rate)=>r.folder?'https://everyayah.com/data/'+r.folder+'/'+String(v.s).padStart(3,'0')+String(v.id).padStart(3,'0')+'.mp3':BASE+rate+'/'+r.id+'/'+v.global+'.mp3';
-const opts=()=>RECITERS.map(r=>'<option value="'+r.id+'" '+(reciter().id===r.id?'selected':'')+'>'+r.name+(r.type==='surah'?' — سورة كاملة':' — آية بآية')+'</option>').join('');
+const fileURL=(r,v,rate=r.rate)=>r.type==='clip'?'https://api.mp3quran.net/v4/recitations/'+r.clip+'/r1/surahs/'+v.s+'/clip?ayah='+v.id:r.folder?'https://everyayah.com/data/'+r.folder+'/'+String(v.s).padStart(3,'0')+String(v.id).padStart(3,'0')+'.mp3':BASE+rate+'/'+r.id+'/'+v.global+'.mp3';
+const opts=()=>RECITERS.map(r=>'<option value="'+r.id+'" '+(reciter().id===r.id?'selected':'')+'>'+r.name+(r.type==='surah'?' — سورة كاملة':r.type==='clip'?' — مقاطع الآيات':' — آية بآية')+'</option>').join('');
 function revoke(){if(blobUrl){URL.revokeObjectURL(blobUrl);blobUrl=null}}
 async function cached(url){if(!('caches'in window))return null;try{const cache=await caches.open(STORE),response=await cache.match(url);if(!response||response.type==='opaque')return null;const b=await response.blob();return b.size>300?URL.createObjectURL(b):null}catch{return null}}
 function status(title,desc){el('dockTitle').textContent=title;el('dockStatus').textContent=desc}
@@ -135,6 +136,10 @@ async function playAt(index){
   try{await player.play();if(request===token)el('dockToggle').textContent='❚❚'}catch{status('تعذر تشغيل السورة','قد لا يكون هذا التسجيل متاحًا الآن');el('dockToggle').textContent='▶'}
   return;
  }
+ if(r.type==='clip'){
+  const url=fileURL(r,v);if(!r.chapters.includes(v.s)){status('السورة غير متاحة','اختر سورة أخرى');return}const saved=await cached(url);if(request!==token){if(saved)URL.revokeObjectURL(saved);return}if(saved){blobUrl=saved;player.src=saved}else{if(!navigator.onLine){status('المقطع غير محفوظ','اتصل بالإنترنت لتنزيله');return}try{const res=await fetch(url,{signal:AbortSignal.timeout(20000)});if(request!==token)return;if(res.status===202||res.status===503){status('المقطع قيد التجهيز','اضغط تشغيل لإعادة طلب المقطع');return}if(!res.ok||!/^audio\//i.test(res.headers.get('Content-Type')||''))throw Error('audio');const blob=await res.blob();if(request!==token)return;if(blob.size<300)throw Error('audio');blobUrl=URL.createObjectURL(blob);player.src=blobUrl;try{await (await caches.open(STORE)).put(url,new Response(blob,{headers:{'Content-Type':'audio/mpeg'}}))}catch{}}catch{if(request===token)status('تعذر تجهيز الآية','أعد المحاولة أو اختر قارئًا آخر');return}}
+  if(request!==token)return;status('سورة '+w.state.quran[v.s-1].name+' · الآية '+w.num(v.id),'مقطع آية · '+r.name);player.playbackRate=speed;player.volume=Math.min(1,Math.max(0,volume));try{await player.play();if(request===token)el('dockToggle').textContent='❚❚'}catch{if(request===token)status('اضغط تشغيل','المقطع جاهز')}return;
+ }
  const rates=(r.folder?[r.rate]:[r.rate,128,192,64]).filter((x,i,a)=>a.indexOf(x)===i);
  if(window.wirdDesktop&&r.folder&&['ar.sudais','ar.muhammadayoub'].includes(r.id)){
    player.src=localFile(r,v);player.playbackRate=speed;status('سورة '+w.state.quran[v.s-1].name+' · الآية '+w.num(v.id),'حزمة ويندوز المحلية · يعمل دون إنترنت');
@@ -153,7 +158,7 @@ async function playAt(index){
  }
  player.playbackRate=speed;player.volume=Math.min(1,Math.max(0,volume));try{await player.play();if(request===token)el('dockToggle').textContent='❚❚'}catch{if(request===token){el('dockToggle').textContent='▶';el('dockStatus').textContent='اضغط ▶ لبدء الاستماع'}}
 }
-function start(s,a,how){const w=settings();if(!w)return false;const r=reciter();if(r.type==='surah'&&(how==='one'||Number(a)!==1)){w.toast('هذا القارئ لا يدعم تشغيل آية محددة. اختر قارئًا يدعم آية بآية.');return false}if(r.type==='surah'&&!surahURL(r,s)){w.toast('هذه السورة غير متاحة لهذا القارئ');return false}const index=w.state.flat.findIndex(v=>v.s===Number(s)&&v.id===Number(a));if(index<0)return false;mode=how;repeatDone=0;w.closeDrawer();playAt(index);return true}
+function start(s,a,how){const w=settings();if(!w)return false;const r=reciter();if(r.type==='surah'&&(how==='one'||Number(a)!==1)){w.toast('هذا القارئ لا يدعم تشغيل آية محددة. اختر قارئًا يدعم آية بآية.');return false}if((r.type==='surah'&&!surahURL(r,s))||(r.type==='clip'&&!r.chapters.includes(Number(s)))){w.toast('هذه السورة غير متاحة لهذا القارئ');return false}const index=w.state.flat.findIndex(v=>v.s===Number(s)&&v.id===Number(a));if(index<0)return false;mode=how;repeatDone=0;w.closeDrawer();playAt(index);return true}
 function next(delta=1,manual=false){
  if(reciter().type==='surah'){
   const w=settings(),currentTrack=w.state.flat[current];
@@ -212,7 +217,7 @@ async function download(s){
    else {
     try{
      const res=await fetch(url,{mode:'cors'});
-     if(!res.ok||res.type==='opaque')throw Error('لا يمكن حفظ التسجيل');
+     if(!res.ok||res.type==='opaque'||(r.type==='clip'&&(res.status===202||!/^audio\//i.test(res.headers.get('Content-Type')||''))))throw Error('لا يمكن حفظ التسجيل');
      const blob=await res.blob();
      if(blob.size<300)throw Error('ملف غير صالح');
      await cache.put(url,new Response(blob,{headers:{'Content-Type':'audio/mpeg'}}));

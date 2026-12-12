@@ -53,26 +53,33 @@ const DailyDevotion=(()=>{
  {text:'اللَّهُمَّ إِنِّي أَسْأَلُكَ الْهُدَى وَالتُّقَى وَالْعَفَافَ وَالْغِنَى',ref:'صحيح مسلم 2721',url:'https://sunnah.com/muslim:2721a',book:'مسلم'},
  {text:'رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ',ref:'البقرة: 201 (جزء من الآية)',url:'#quran/2/201',book:'القرآن'}
  ];
+ const defaults=entries.slice(),storage='quran-home-rotation-v2';
+ function read(){try{const x=JSON.parse(localStorage.getItem(storage)||'[]');return Array.isArray(x)?x.filter(v=>v&&typeof v.key==='string'&&typeof v.text==='string'&&typeof v.ref==='string'&&typeof v.url==='string'&&v.url.startsWith('#')).slice(0,200):[]}catch{return []}}
+ let custom=read();
+ function pool(){return [...defaults,...custom]}
+ function add(row){if(custom.some(v=>v.key===row.key)){W.toast('موجود بالفعل في مختاراتك');return}if(custom.length>=200){W.toast('وصلت إلى الحد الأقصى للمختارات');return}custom.push(row);persist();W.toast('تمت الإضافة إلى مختارات الرئيسية')}
+ function persist(){try{localStorage.setItem(storage,JSON.stringify(custom))}catch{W.toast('تعذر حفظ المختارات على هذا الجهاز')}}
+ function manage(){const root=document.getElementById('content');root.innerHTML='<div class="section-head"><h2>مختارات الرئيسية</h2><a class="btn" href="#home">العودة للرئيسية</a></div><section class="tool-card"><p>تُعرض الآيات والأذكار التي تختارها بالتناوب مع المختارات الأساسية. أضف من نافذة الآية أو من مكتبة الأذكار.</p><div class="chips"><a class="btn primary" href="#library">اختيار آية</a><a class="btn" href="#adhkar">اختيار ذكر أو دعاء</a></div><div id="rotationItems"></div></section>';const list=root.querySelector('#rotationItems');if(!custom.length){list.textContent='لم تضف مختارات شخصية بعد.';return}for(const item of custom){const card=document.createElement('article');card.className='rotation-item';const p=document.createElement('p');p.textContent=item.text;const ref=document.createElement('small');ref.textContent=item.ref;const b=document.createElement('button');b.className='btn small';b.textContent='إزالة';b.onclick=()=>{custom=custom.filter(v=>v.key!==item.key);index=0;persist();manage()};card.append(p,ref,b);list.append(card)}}
  let index=0,paused=false,timer=null;
  const interval=30000;
  // Use a stable selection and reset the timer on manual interaction.
- function schedule(){clearTimeout(timer);if(paused||document.hidden||!document.getElementById('dailyDevotion'))return;timer=setTimeout(()=>{if(!document.hidden&&!paused&&document.getElementById('dailyDevotion')){index=(index+1)%entries.length;render()}},interval)}
+ function schedule(){clearTimeout(timer);if(paused||document.hidden||!document.getElementById('dailyDevotion'))return;timer=setTimeout(()=>{if(!document.hidden&&!paused&&document.getElementById('dailyDevotion')){index=(index+1)%pool().length;render()}},interval)}
  function render(){
  const node=document.getElementById('dailyDevotion');if(!node)return;
- const row=entries[index];
+ const collection=pool();index=index%collection.length;const row=collection[index];
  if(!node.querySelector('.devotion-text')){
- node.innerHTML='<div class="devotion-heading"><span class="overline">ذكر ودعاء</span><span class="devotion-counter"></span></div><p class="devotion-text"></p><div class="devotion-source"><a class="devotion-ref"></a></div><div class="devotion-controls"><button class="devotion-icon" id="prevDevotion" aria-label="الذكر السابق" title="السابق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7"/></svg></button><button class="devotion-icon" id="pauseDevotion" aria-label="إيقاف التبديل التلقائي"></button><button class="devotion-icon" id="nextDevotion" aria-label="الذكر التالي" title="التالي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 5-7 7 7 7"/></svg></button></div><div class="devotion-progress" aria-hidden="true"><i></i></div>';
- node.querySelector('#prevDevotion').onclick=()=>{index=(index+entries.length-1)%entries.length;render()};
- node.querySelector('#nextDevotion').onclick=()=>{index=(index+1)%entries.length;render()};
+ node.innerHTML='<div class="devotion-heading"><span class="overline">مختاراتك اليومية</span><a class="rotation-link" href="#rotation">تخصيص</a><span class="devotion-counter"></span></div><p class="devotion-text"></p><div class="devotion-source"><a class="devotion-ref"></a></div><div class="devotion-controls"><button class="devotion-icon" id="prevDevotion" aria-label="الذكر السابق" title="السابق"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m9 5 7 7-7 7"/></svg></button><button class="devotion-icon" id="pauseDevotion" aria-label="إيقاف التبديل التلقائي"></button><button class="devotion-icon" id="nextDevotion" aria-label="الذكر التالي" title="التالي"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="m15 5-7 7 7 7"/></svg></button></div><div class="devotion-progress" aria-hidden="true"><i></i></div>';
+ node.querySelector('#prevDevotion').onclick=()=>{index=(index+pool().length-1)%pool().length;render()};
+ node.querySelector('#nextDevotion').onclick=()=>{index=(index+1)%pool().length;render()};
  node.querySelector('#pauseDevotion').onclick=()=>{paused=!paused;render()};
  }
  node.querySelector('.devotion-text').textContent=row.text;
  const ref=node.querySelector('.devotion-ref');ref.textContent=row.ref;ref.href=row.url;
- node.querySelector('.devotion-counter').textContent=(index+1).toLocaleString('ar-SA')+' / '+entries.length.toLocaleString('ar-SA');
+ node.querySelector('.devotion-counter').textContent=(index+1).toLocaleString('ar-SA')+' / '+collection.length.toLocaleString('ar-SA');
  const toggle=node.querySelector('#pauseDevotion');toggle.setAttribute('aria-label',paused?'تشغيل التبديل التلقائي':'إيقاف التبديل التلقائي');toggle.setAttribute('aria-pressed',String(paused));toggle.title=toggle.getAttribute('aria-label');toggle.innerHTML=paused?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg>';
  const bar=node.querySelector('.devotion-progress i');bar.style.animation='none';void bar.offsetWidth;bar.style.animation=paused||document.hidden?'none':'devotion-time 30s linear forwards';node.classList.toggle('rotation-paused',paused);schedule();
  }
  function library(view){const node=document.getElementById('content');const intro=view==='khatm'?'<p class="muted">لا يثبت دعاء مخصوص عن النبي ﷺ لختم القرآن. هذه أدعية عامة يجوز الدعاء بها عند الختم. <a href="https://binbaz.org.sa/fatwas/4369">حكم تخصيص دعاء للختم — ابن باز</a></p>':'<p class="muted">مختارات موثقة من القرآن وصحيح البخاري وصحيح مسلم. ليست نسخًا كاملة من الكتب.</p>';node.innerHTML='<div class="section-head"><h2>'+(view==='khatm'?'أدعية ختم القرآن':'مكتبة الأذكار')+'</h2><button class="btn" data-devotion="all">حصن المسلم</button></div>'+intro+entries.map(x=>'<article class="dhikr-card"><span class="tag">'+x.book+'</span><p class="dhikr-text">'+x.text+'</p><a class="dhikr-ref" href="'+x.url+'">'+x.ref+'</a></article>').join('')}
  document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden)render()});
- return {render,library};
+ return {render,library,add,manage};
 })();
