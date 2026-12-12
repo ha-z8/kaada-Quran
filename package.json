@@ -50,7 +50,8 @@
       "modern-ui.css",
       "calendar.js",
       "worship-tools.js",
-      "ui-icons.js"
+      "ui-icons.js",
+      "knowledge.js"
     ],
     "extraResources": [
       {

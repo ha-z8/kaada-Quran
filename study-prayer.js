@@ -32,7 +32,7 @@ const PrayerView=(()=>{
  }
  function render(target='content'){
  const mount=document.getElementById(target);if(!mount)return;activeDate=day();activePref=currentPreference();
- mount.innerHTML='<section class="prayer-panel '+(target==='homePrayer'?'prayer-compact':'')+'"><div class="panel-heading"><div><span class="overline">تقويم أم القرى</span><h2>مواقيت الصلاة</h2></div><a href="#settings" class="prayer-settings-link" aria-label="إعدادات مواقيت الصلاة">'+uiIcon('settings')+' <span>الموقع</span></a><span id="prayerDayLabel" class="date-chip"></span></div><p id="prayerStatus" role="status" class="prayer-meta"></p><div id="prayerTimes" class="prayer-grid"></div><p class="prayer-meta prayer-attribution">أوقات محسوبة بطريقة أم القرى · توقيت السعودية · <a href="https://aladhan.com/prayer-times-api" target="_blank" rel="noopener">المصدر</a></p></section>';
+ mount.innerHTML='<section class="prayer-panel '+(target==='homePrayer'?'prayer-compact':'')+'"><div class="panel-heading"><div><span class="overline">تقويم أم القرى</span><h2>مواقيت الصلاة</h2></div><a href="#settings" class="prayer-settings-link" aria-label="إعدادات مواقيت الصلاة">'+uiIcon('settings')+' <span>الموقع</span></a><span id="prayerDayLabel" class="date-chip"></span></div><p id="prayerStatus" role="status" class="prayer-meta"></p><div id="prayerTimes" class="prayer-grid"></div><p class="prayer-meta prayer-attribution">أوقات محسوبة بطريقة أم القرى · توقيت السعودية</p></section>';
  label();load(activePref);
  }
  function label(){const el=document.getElementById('prayerDayLabel');if(el)el.textContent=activeDate===day()?'اليوم':activeDate.split('-').join('/')}
@@ -74,7 +74,7 @@ const DailyDevotion=(()=>{
  node.querySelector('#pauseDevotion').onclick=()=>{paused=!paused;render()};
  }
  node.querySelector('.devotion-text').textContent=row.text;
- const ref=node.querySelector('.devotion-ref');ref.textContent=row.ref;ref.href=row.url;
+ const ref=node.querySelector('.devotion-ref');ref.textContent='التوثيق';ref.href='#sources';
  node.querySelector('.devotion-counter').textContent=(index+1).toLocaleString('ar-SA')+' / '+collection.length.toLocaleString('ar-SA');
  const toggle=node.querySelector('#pauseDevotion');toggle.setAttribute('aria-label',paused?'تشغيل التبديل التلقائي':'إيقاف التبديل التلقائي');toggle.setAttribute('aria-pressed',String(paused));toggle.title=toggle.getAttribute('aria-label');toggle.innerHTML=paused?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg>';
  const bar=node.querySelector('.devotion-progress i');bar.style.animation='none';void bar.offsetWidth;bar.style.animation=paused||document.hidden?'none':'devotion-time 30s linear forwards';node.classList.toggle('rotation-paused',paused);schedule();

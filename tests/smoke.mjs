@@ -26,7 +26,7 @@ try{
  await open('');
  await page.locator('.prayer-hour strong').first().waitFor();
  await page.locator('.home-layout').waitFor();
- assert.equal(await page.locator('.settings-link svg[data-icon="settings"]').count(),1);
+ assert.equal(await page.locator('.topbar .settings-link').count(),0);assert.equal(await page.locator('#navExtra [data-view="settings"] svg[data-icon="settings"]').count(),1);
  assert.equal(await page.locator('#theme svg[data-icon="moon"]').count(),1);
  await page.locator('#theme').click();assert.equal(await page.locator('#theme svg[data-icon="sun"]').count(),1);await page.locator('#theme').click();
  for(const [view,icon] of [['home','home'],['library','library'],['adhkar','adhkar'],['audio','audio'],['settings','settings'],['prayer','prayer']])assert.equal(await page.locator('#nav [data-view="'+view+'"] svg[data-icon="'+icon+'"]').count(),1,'Icon for '+view);
@@ -199,7 +199,9 @@ try{
 
  await open('#settings');await page.locator('#settingsFont').waitFor();
  await page.locator('#settingsMode').selectOption('plain');
- await open('#sources');await page.locator('.sources-grid a').first().waitFor();
+ await open('#fatwa');await page.locator('.fatwa-card').first().waitFor();assert.equal(await page.locator('.fatwa-card').count(),25);await page.locator('#fatwaScholar').selectOption('ابن عثيمين');assert.equal(await page.locator('.fatwa-card').count(),9);await page.locator('#fatwaSearch').fill('zzzz-no-result');assert.equal(await page.locator('.fatwa-card').count(),0);
+ await open('#adhkar');await page.locator('[data-devotion="riyadh"]').click();assert.equal(await page.locator('[data-extra]').count(),6);
+ await open('#sources');await page.locator('.sources-grid a').first().waitFor();await page.locator('#extraSources').waitFor();assert.match(await page.locator('.footer-credit').innerText(),/هزاع الهزاع/);
  await open('#home');await page.evaluate(async()=>navigator.serviceWorker.ready);
  await ctx.setOffline(true);
  await page.reload({waitUntil:'domcontentloaded'});
