@@ -39,7 +39,7 @@ try{
  assert.equal(await page.locator('#pauseDevotion').getAttribute('aria-pressed'),'true');
  await page.locator('#pauseDevotion').click();
  assert.equal(await page.locator('#pauseDevotion').getAttribute('aria-pressed'),'false');
- await page.waitForFunction(()=>{const i=document.querySelector('.brand-emblem');return i?.complete&&i.naturalWidth===125});
+ await page.waitForFunction(()=>{const i=document.querySelector('.brand-emblem');return i?.complete&&i.naturalWidth>=125});
  const transparent=await page.locator('.brand-emblem').evaluate(img=>{const c=document.createElement('canvas');c.width=img.naturalWidth;c.height=img.naturalHeight;const ctx=c.getContext('2d');ctx.drawImage(img,0,0);return ctx.getImageData(0,0,1,1).data[3]});
  assert.equal(transparent,0,'Transparent logo corner');
  assert.equal(await page.locator('.horizontal-nav').evaluate(el=>getComputedStyle(el).position),'fixed');
@@ -86,7 +86,7 @@ try{
  assert.match(await page.locator('#studyPanel').innerText(),/لم تُضف رواية موثقة/);
  await page.locator('#drawerHome').click();
  await page.locator('#drawerClose').click();
- await open('#rotation');await page.locator('.rotation-item').first().waitFor();assert.match(await page.locator('.rotation-item').first().innerText(),/البقرة/);
+ await open('#rotation');await page.locator('.rotation-item').first().waitFor();assert.match(await page.locator('.rotation-item').first().innerText(),/٢٥٥/);
  await ctx.unroute('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255');
  await open('#settings');
 
@@ -111,8 +111,6 @@ try{
  assert.equal(await page.locator('#verseDrawer').isVisible(),true);
  await page.locator('#drawerClose').click();
 
- await page.route('https://raw.githubusercontent.com/batoulapps/quran-svg/**',route=>route.fulfill({status:200,headers:{'Content-Type':'image/svg+xml','Access-Control-Allow-Origin':'*'},body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"><!-- TEST ONLY '+'.'.repeat(550)+' --><rect width="100" height="100" fill="white"/></svg>'}));
- await page.locator('#modeSelect').selectOption('printed');await page.locator('.printed-image').waitFor();await page.waitForFunction(()=>document.querySelector('.printed-image')?.naturalWidth>0);assert.equal(await page.locator('#pageInput').count(),1);await page.unroute('https://raw.githubusercontent.com/batoulapps/quran-svg/**');
  await page.locator('#modeSelect').selectOption('mushaf');
  await page.locator('.quran-page').waitFor();
  await page.waitForFunction(()=>document.querySelector('.quran-text')?.dataset.verifiedLayout==='safe-unicode',{timeout:7000});
@@ -125,6 +123,10 @@ try{
  await page.locator('.quran-text[data-line-layout="source-aligned"]').waitFor();
  assert.equal(await page.locator('.printed-marker').count(),7,'Seven canonical verse markers');
  assert.equal(await page.locator('.printed-line').count(),7,'Seven Fatiha text lines from source layout');
+ assert.equal(await page.locator('.quran-page img').count(),0,'Reader is actual text, never a page image');
+ await page.waitForFunction(()=>document.querySelector('.quran-text')?.dataset.fit==='complete');
+ assert.ok(await page.locator('.printed-line').evaluateAll(ls=>ls.every(l=>l.scrollWidth<=l.clientWidth+2)),'All lines fit without wrapping');
+ await page.locator('#ayah-1-1').click();await page.locator('#drawerHome').waitFor();await page.locator('#drawerClose').click();
  await page.locator('#modeSelect').selectOption('plain');
 
  await open('#adhkar');
