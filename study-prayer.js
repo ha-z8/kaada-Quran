@@ -8,13 +8,13 @@ const VerseStudy=(()=>{
  '24:11':{summary:'نزلت آيات الإفك في براءة أم المؤمنين عائشة رضي الله عنها مما اتهمها به أهل الإفك.',source:'صحيح البخاري، كتاب التفسير، حديث 4750',url:'https://sunnah.com/bukhari:4750'}
  };
  function link(label,url){const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
- function show(text,label,url){const p=panel();p.hidden=false;p.replaceChildren();const b=document.createElement('p');b.textContent=text;p.append(b);if(url)p.append(link(label,url))}
+ function show(text,label,url){const p=panel();p.hidden=false;p.replaceChildren();const b=document.createElement('p');b.textContent=text;p.append(b);if(url){const a=link('التوثيق','#sources/study/'+selected.s+':'+selected.a);a.removeAttribute('target');p.append(a)}}
  async function tafsir(){if(!selected)return;const {s,a}=selected,id=++request;show('جارٍ جلب التفسير الميسر…');const key='wird9:tafsir:'+s+':'+a;
  try{let row;try{row=JSON.parse(localStorage.getItem(key)||'null')}catch{}if(!row||Number(row.sura)!==s||Number(row.aya)!==a||typeof row.translation!=='string'||!row.translation.trim()){const res=await fetch('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/'+s+'/'+a,{signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('source');row=(await res.json()).result;if(Number(row?.sura)!==s||Number(row?.aya)!==a||typeof row.translation!=='string'||!row.translation.trim())throw Error('invalid');try{localStorage.setItem(key,JSON.stringify(row))}catch{}}if(id===request)show(row.translation+(row.footnotes?'\n'+row.footnotes:''),'التفسير الميسر — مجمع الملك فهد، عبر موسوعة القرآن الكريم','https://quranenc.com/ar/browse/arabic_moyassar/'+s);
  }catch{if(id===request)show('تعذر جلب التفسير الموثق لهذه الآية. يلزم الاتصال بالإنترنت أول مرة.','فتح مصدر التفسير الميسر','https://quranenc.com/ar/browse/arabic_moyassar/'+s)}}
  function reason(){if(!selected)return;++request;const row=asbab[selected.s+':'+selected.a];if(row)show('خلاصة الرواية: '+row.summary,row.source,row.url);else show('لم تُضف رواية موثقة لسبب نزول هذه الآية إلى قاعدة المنصة حتى الآن. لا يعني ذلك عدم وجود سبب نزول ثابت.','مراجعة روايات أسباب النزول في الدرر السنية','https://dorar.net/hadith-category/cat/c76854900d138eaf53cbc4b9a30bdc3a')}
  document.addEventListener('DOMContentLoaded',()=>{document.getElementById('studyTafsir').onclick=tafsir;document.getElementById('studyAsbab').onclick=reason});
- return {reset(s,a){selected={s,a};++request;panel().hidden=true;panel().replaceChildren()}}
+ return {references:()=>Object.entries(asbab),reset(s,a){selected={s,a};++request;panel().hidden=true;panel().replaceChildren()}}
 })();
 const PrayerView=(()=>{
  const names=[['Fajr','الفجر'],['Sunrise','الشروق'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']];
@@ -74,12 +74,12 @@ const DailyDevotion=(()=>{
  node.querySelector('#pauseDevotion').onclick=()=>{paused=!paused;render()};
  }
  node.querySelector('.devotion-text').textContent=row.text;
- const ref=node.querySelector('.devotion-ref');ref.textContent='التوثيق';ref.href='#sources';
+ const ref=node.querySelector('.devotion-ref');ref.textContent='التوثيق';ref.href='#sources/rotation/'+index;
  node.querySelector('.devotion-counter').textContent=(index+1).toLocaleString('ar-SA')+' / '+collection.length.toLocaleString('ar-SA');
  const toggle=node.querySelector('#pauseDevotion');toggle.setAttribute('aria-label',paused?'تشغيل التبديل التلقائي':'إيقاف التبديل التلقائي');toggle.setAttribute('aria-pressed',String(paused));toggle.title=toggle.getAttribute('aria-label');toggle.innerHTML=paused?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg>';
  const bar=node.querySelector('.devotion-progress i');bar.style.animation='none';void bar.offsetWidth;bar.style.animation=paused||document.hidden?'none':'devotion-time 30s linear forwards';node.classList.toggle('rotation-paused',paused);schedule();
  }
- function library(view){const node=document.getElementById('content');const intro=view==='khatm'?'<p class="muted">لا يثبت دعاء مخصوص عن النبي ﷺ لختم القرآن. هذه أدعية عامة يجوز الدعاء بها عند الختم. <a href="https://binbaz.org.sa/fatwas/4369">حكم تخصيص دعاء للختم — ابن باز</a></p>':'<p class="muted">مختارات موثقة من القرآن وصحيح البخاري وصحيح مسلم. ليست نسخًا كاملة من الكتب.</p>';node.innerHTML='<div class="section-head"><h2>'+(view==='khatm'?'أدعية ختم القرآن':'مكتبة الأذكار')+'</h2><button class="btn" data-devotion="all">حصن المسلم</button></div>'+intro+entries.map((x,i)=>'<article class="dhikr-card"><span class="tag">'+x.book+'</span><p class="dhikr-text">'+x.text+'</p><a class="dhikr-ref" href="'+x.url+'">'+x.ref+'</a><div class="chips"><button class="btn small" data-library-rotation="'+i+'">إضافة للرئيسية</button></div></article>').join('');node.querySelectorAll('[data-library-rotation]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.libraryRotation);add({...entries[i],key:'library:'+i})})}
+ function library(view){const node=document.getElementById('content');const intro=view==='khatm'?'<p class="muted">لا يثبت دعاء مخصوص عن النبي ﷺ لختم القرآن. هذه أدعية عامة يجوز الدعاء بها عند الختم. <a href="#sources/khatm">التوثيق</a></p>':'<p class="muted">مختارات موثقة من القرآن وصحيح البخاري وصحيح مسلم. ليست نسخًا كاملة من الكتب.</p>';node.innerHTML='<div class="section-head"><h2>'+(view==='khatm'?'أدعية ختم القرآن':'مكتبة الأذكار')+'</h2><button class="btn" data-devotion="all">حصن المسلم</button></div>'+intro+entries.map((x,i)=>'<article class="dhikr-card"><span class="tag">'+x.book+'</span><p class="dhikr-text">'+x.text+'</p><a class="dhikr-ref" href="#sources/rotation/'+i+'">التوثيق</a><div class="chips"><button class="btn small" data-library-rotation="'+i+'">إضافة للرئيسية</button></div></article>').join('');node.querySelectorAll('[data-library-rotation]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.libraryRotation);add({...entries[i],key:'library:'+i})})}
  document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden)render()});
- return {render,library,add,manage};
+ return {render,library,add,manage,references:()=>pool()};
 })();

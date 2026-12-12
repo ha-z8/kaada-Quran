@@ -201,7 +201,7 @@ try{
  await page.locator('#settingsMode').selectOption('plain');
  await open('#fatwa');await page.locator('.fatwa-card').first().waitFor();assert.equal(await page.locator('.fatwa-card').count(),25);await page.locator('#fatwaScholar').selectOption('ابن عثيمين');assert.equal(await page.locator('.fatwa-card').count(),9);await page.locator('#fatwaSearch').fill('zzzz-no-result');assert.equal(await page.locator('.fatwa-card').count(),0);
  await open('#adhkar');await page.locator('[data-devotion="riyadh"]').click();assert.equal(await page.locator('[data-extra]').count(),6);
- await open('#sources');await page.locator('.sources-grid a').first().waitFor();await page.locator('#extraSources').waitFor();assert.match(await page.locator('.footer-credit').innerText(),/هزاع الهزاع/);
+ await open('#sources');await page.locator('.sources-grid a').first().waitFor();await page.locator('#extraSources').waitFor();assert.equal(await page.locator('#studySources').count(),1);assert.equal(await page.locator('#rotationSources').count(),1);assert.match(await page.locator('.footer-credit').innerText(),/هزاع الهزاع/);
  await open('#home');await page.evaluate(async()=>navigator.serviceWorker.ready);
  await ctx.setOffline(true);
  await page.reload({waitUntil:'domcontentloaded'});
