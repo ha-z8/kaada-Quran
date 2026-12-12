@@ -26,6 +26,11 @@ try{
  await open('');
  await page.locator('.prayer-hour strong').first().waitFor();
  await page.locator('.home-layout').waitFor();
+ assert.equal(await page.locator('.settings-link svg[data-icon="settings"]').count(),1);
+ assert.equal(await page.locator('#theme svg[data-icon="moon"]').count(),1);
+ await page.locator('#theme').click();assert.equal(await page.locator('#theme svg[data-icon="sun"]').count(),1);await page.locator('#theme').click();
+ for(const [view,icon] of [['home','home'],['library','library'],['adhkar','adhkar'],['audio','audio'],['settings','settings'],['prayer','prayer']])assert.equal(await page.locator('#nav [data-view="'+view+'"] svg[data-icon="'+icon+'"]').count(),1,'Icon for '+view);
+ for(const name of ['morning','evening','sleep','prayers'])assert.equal(await page.locator('[data-devotion="'+name+'"] svg[data-icon="'+name+'"]').count(),1);
  assert.equal(await page.locator('.surah-card').count(),0,'Home must not duplicate Quran index');
  await page.locator('#homePrayer #prayerTimes').waitFor();
  assert.equal(await page.locator('#homePrayer #prayerCity').count(),0,'Location controls belong in settings');

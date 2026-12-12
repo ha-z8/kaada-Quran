@@ -133,17 +133,17 @@ async function playAt(index){
   else if(!navigator.onLine){status('السورة غير محفوظة','يمكن تنزيلها عند توفر الإنترنت إذا سمح المصدر');return}
   else{player.src=url;status('سورة '+w.state.quran[v.s-1].name,'تلاوة سورة كاملة بصوت '+r.name)}
   player.playbackRate=speed;player.volume=Math.min(1,Math.max(0,volume));
-  try{await player.play();if(request===token)el('dockToggle').textContent='❚❚'}catch{status('تعذر تشغيل السورة','قد لا يكون هذا التسجيل متاحًا الآن');el('dockToggle').textContent='▶'}
+  try{await player.play();if(request===token)iconButton('dockToggle','pause','إيقاف مؤقت')}catch{status('تعذر تشغيل السورة','قد لا يكون هذا التسجيل متاحًا الآن');iconButton('dockToggle','play','تشغيل')}
   return;
  }
  if(r.type==='clip'){
   const url=fileURL(r,v);if(!r.chapters.includes(v.s)){status('السورة غير متاحة','اختر سورة أخرى');return}const saved=await cached(url);if(request!==token){if(saved)URL.revokeObjectURL(saved);return}if(saved){blobUrl=saved;player.src=saved}else{if(!navigator.onLine){status('المقطع غير محفوظ','اتصل بالإنترنت لتنزيله');return}try{const res=await fetch(url,{signal:AbortSignal.timeout(20000)});if(request!==token)return;if(res.status===202||res.status===503){status('المقطع قيد التجهيز','اضغط تشغيل لإعادة طلب المقطع');return}if(!res.ok||!/^audio\//i.test(res.headers.get('Content-Type')||''))throw Error('audio');const blob=await res.blob();if(request!==token)return;if(blob.size<300)throw Error('audio');blobUrl=URL.createObjectURL(blob);player.src=blobUrl;try{await (await caches.open(STORE)).put(url,new Response(blob,{headers:{'Content-Type':'audio/mpeg'}}))}catch{}}catch{if(request===token)status('تعذر تجهيز الآية','أعد المحاولة أو اختر قارئًا آخر');return}}
-  if(request!==token)return;status('سورة '+w.state.quran[v.s-1].name+' · الآية '+w.num(v.id),'مقطع آية · '+r.name);player.playbackRate=speed;player.volume=Math.min(1,Math.max(0,volume));try{await player.play();if(request===token)el('dockToggle').textContent='❚❚'}catch{if(request===token)status('اضغط تشغيل','المقطع جاهز')}return;
+  if(request!==token)return;status('سورة '+w.state.quran[v.s-1].name+' · الآية '+w.num(v.id),'مقطع آية · '+r.name);player.playbackRate=speed;player.volume=Math.min(1,Math.max(0,volume));try{await player.play();if(request===token)iconButton('dockToggle','pause','إيقاف مؤقت')}catch{if(request===token)status('اضغط تشغيل','المقطع جاهز')}return;
  }
  const rates=(r.folder?[r.rate]:[r.rate,128,192,64]).filter((x,i,a)=>a.indexOf(x)===i);
  if(window.wirdDesktop&&r.folder&&['ar.sudais','ar.muhammadayoub'].includes(r.id)){
    player.src=localFile(r,v);player.playbackRate=speed;status('سورة '+w.state.quran[v.s-1].name+' · الآية '+w.num(v.id),'حزمة ويندوز المحلية · يعمل دون إنترنت');
-   try{await player.play();el('dockToggle').textContent='❚❚'}catch{el('dockToggle').textContent='▶';status('تعذر قراءة التسجيل المحلي','تحقق من اكتمال حزمة الصوت لويندوز')}
+   try{await player.play();iconButton('dockToggle','pause','إيقاف مؤقت')}catch{iconButton('dockToggle','play','تشغيل');status('تعذر قراءة التسجيل المحلي','تحقق من اكتمال حزمة الصوت لويندوز')}
    return;
  }
 
@@ -156,7 +156,7 @@ async function playAt(index){
   if(!navigator.onLine){status('صوت غير متوفر دون إنترنت','نزّل هذه السورة أولًا بصوت القارئ المحدد');return}
   player.src=fileURL(r,v);status('سورة '+w.state.quran[v.s-1].name+' · الآية '+w.num(v.id),'القارئ '+r.name+' · بث عبر الإنترنت');
  }
- player.playbackRate=speed;player.volume=Math.min(1,Math.max(0,volume));try{await player.play();if(request===token)el('dockToggle').textContent='❚❚'}catch{if(request===token){el('dockToggle').textContent='▶';el('dockStatus').textContent='اضغط ▶ لبدء الاستماع'}}
+ player.playbackRate=speed;player.volume=Math.min(1,Math.max(0,volume));try{await player.play();if(request===token)iconButton('dockToggle','pause','إيقاف مؤقت')}catch{if(request===token){iconButton('dockToggle','play','تشغيل');el('dockStatus').textContent='اضغط ▶ لبدء الاستماع'}}
 }
 function start(s,a,how){const w=settings();if(!w)return false;const r=reciter();if(r.type==='surah'&&(how==='one'||Number(a)!==1)){w.toast('هذا القارئ لا يدعم تشغيل آية محددة. اختر قارئًا يدعم آية بآية.');return false}if((r.type==='surah'&&!surahURL(r,s))||(r.type==='clip'&&!r.chapters.includes(Number(s)))){w.toast('هذه السورة غير متاحة لهذا القارئ');return false}const index=w.state.flat.findIndex(v=>v.s===Number(s)&&v.id===Number(a));if(index<0)return false;mode=how;repeatDone=0;w.closeDrawer();playAt(index);return true}
 function next(delta=1,manual=false){
@@ -248,8 +248,8 @@ function init(){
  el('dockReciter').onchange=e=>changeReciter(e.target.value);
  el('audioElement').onended=()=>next(1,false);
  el('audioElement').onplaying=()=>{const w=settings();if(current>=0&&reciter().type!=='surah')w.followAudio(w.state.flat[current]);else w.followAudio(null)};
- el('audioElement').onerror=()=>{if(current>=0){settings().followAudio(null);status('تعذر تشغيل الملف الصوتي','هذا التسجيل غير متاح أو تعذر الوصول إليه. جرّب قارئًا آخر.');el('dockToggle').textContent='▶'}};
- el('dockToggle').onclick=()=>{const player=el('audioElement');if(!player.getAttribute('src')&&current>=0){playAt(current);return}if(player.paused)player.play().then(()=>el('dockToggle').textContent='❚❚').catch(()=>settings().toast('تعذر تشغيل التسجيل'));else{player.pause();el('dockToggle').textContent='▶'}};
+ el('audioElement').onerror=()=>{if(current>=0){settings().followAudio(null);status('تعذر تشغيل الملف الصوتي','هذا التسجيل غير متاح أو تعذر الوصول إليه. جرّب قارئًا آخر.');iconButton('dockToggle','play','تشغيل')}};
+ el('dockToggle').onclick=()=>{const player=el('audioElement');if(!player.getAttribute('src')&&current>=0){playAt(current);return}if(player.paused)player.play().then(()=>iconButton('dockToggle','pause','إيقاف مؤقت')).catch(()=>settings().toast('تعذر تشغيل التسجيل'));else{player.pause();iconButton('dockToggle','play','تشغيل')}};
  el('dockStop').onclick=stop;el('dockNext').onclick=()=>next(1,true);el('dockPrevious').onclick=()=>next(-1,true);
 }
 return {RECITERS,setExtras,surahURL,reciter,opts,start,stop,changeReciter,download,check,init,setSpeed:(v)=>{if(!Number.isFinite(v)||v<.5||v>2)return;speed=v;el('audioElement').playbackRate=v;try{localStorage.setItem('wird6:speed',String(v))}catch{}},setRepeat:(v)=>{if(!Number.isInteger(v)||v<0||v>20)return;repeat=v;repeatDone=0;try{localStorage.setItem('wird6:repeat',String(v))}catch{}},setVolume:(v)=>{if(!Number.isFinite(v)||v<0||v>1)return;volume=v;el('audioElement').volume=v;try{localStorage.setItem('wird6:volume',String(v))}catch{}},getPreferences:()=>({speed,repeat,volume}),abort:()=>{cancel=true},fileURL};
