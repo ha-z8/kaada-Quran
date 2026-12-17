@@ -1,20 +1,129 @@
 'use strict';
+async function copyReading(text){
+ try{await navigator.clipboard.writeText(text);W.toast('تم النسخ')}
+ catch{
+  const field=document.createElement('textarea');
+  field.value=text;field.style.cssText='position:fixed;top:0;opacity:0';
+  document.body.append(field);field.select();
+  try{if(!document.execCommand('copy'))throw Error();W.toast('تم النسخ')}
+  catch{W.toast('تعذّر النسخ التلقائي. حدّد النص لنسخه يدويًا.')}
+  finally{field.remove()}
+ }
+}
 const VerseStudy=(()=>{
- let selected=null,request=0;
+ // Surah, first and last verse of the passage, Bukhari number, editorial account.
+ // A report for a passage is not a separate occasion for each verse.
+ const reports=[
+ [2,125,125,4483,'تمنّى عمر بن الخطاب رضي الله عنه أن يُتخذ مقام إبراهيم موضعًا للصلاة، فوافق ذلك ما نزل في الآية من الأمر باتخاذه مصلّى.'],
+ [2,158,158,4496,'ذكر أنس رضي الله عنه أن بعض المسلمين تحرّجوا من السعي بين الصفا والمروة لارتباطه في أذهانهم بما كانوا يفعلونه في الجاهلية، فنزلت الآية تبيّن أنهما من شعائر الله.'],
+ [2,187,187,4508,'تعلّقت الرواية بإباحة الرفث ليلة الصيام. كان المسلمون يمتنعون عن قربان أزواجهم في رمضان، ووقع من بعضهم خلاف ذلك، فنزل التخفيف.'],
+ [2,189,189,4512,'كان أناس في الجاهلية يدخلون بيوتهم من الخلف إذا أحرموا. فبيّن آخر الآية أن هذا ليس من البر، وأمر بإتيان البيوت من أبوابها.'],
+ [2,196,196,4517,'اشتدّ أذى القمل بكعب بن عُجرة رضي الله عنه وهو مُحرم، فنزل حكم الفدية لمن احتاج إلى حلق رأسه بسبب الأذى. وبيّن كعب أن الحكم يشمل غيره أيضًا.'],
+ [2,223,223,4528,'نقل جابر رضي الله عنه قولًا لليهود في أثر هيئة الجماع على الولد، فنزلت الآية ردًا على ذلك القول.'],
+ [3,188,188,4567,'كان نفر من المنافقين يفرحون بتخلّفهم عن الغزو، ثم يعتذرون ويحلفون عند عودة النبي ﷺ ويرغبون في الثناء على عمل لم يفعلوه. فوردت الآية في شأنهم.'],
+ [4,3,3,4573,'ذكرت عائشة رضي الله عنها شأن رجل تزوّج يتيمة كانت في حجره رغبةً في مالها، فنزلت الآية في الخوف من الجور على اليتيمات.'],
+ [4,59,59,4584,'روى ابن عباس رضي الله عنهما أن الآية نزلت في عبد الله بن حذافة بن قيس حين بعثه النبي ﷺ في سريّة.'],
+ [4,88,88,4589,'لما رجع أناس عن الخروج إلى أُحد اختلف المسلمون في شأنهم، فنزلت الآية تعالج انقسامهم إلى فريقين.'],
+ [4,95,95,4592,'بينما كان النبي ﷺ يملي الآية، بيّن ابن أم مكتوم أنه لو استطاع الجهاد لجاهد، وكان أعمى. فنزل استثناء أولي الضرر.'],
+ [4,127,127,4600,'شرحت عائشة رضي الله عنها حال وليّ اليتيمة التي تشاركه في المال، يمنعها من الزواج حتى لا يشاركه زوجها فيه. فنزلت الآية في شأن ذلك.'],
+ [4,128,128,4601,'بيّنت عائشة رضي الله عنها أن الآية نزلت في المرأة التي يخشى أن يفارقها زوجها، فتراضيا على أن تتنازل عن بعض حقّها لتبقى معه.'],
+ [5,6,6,4607,'فقدت عائشة رضي الله عنها عقدًا في سفر فتوقف الركب للبحث عنه. أدركهم الصبح ولم يكن معهم ماء، فنزلت آية التيمم.'],
+ [5,101,101,4621,'سأل رجل النبي ﷺ في أثناء خطبته عن أبيه، فأجابه. ونزل النهي عن السؤال عن أمور قد يَسوء السائلَ ظهورُها.'],
+ [8,33,34,4648,'دعا أبو جهل على نفسه ومن معه بالعذاب إن كان ما جاء به النبي ﷺ هو الحق. فنزل بيان ما يمنع نزول العذاب، وذُكر صدّهم عن المسجد الحرام.'],
+ [9,84,84,4670,'طلب ابن عبد الله بن أُبيّ من النبي ﷺ أن يصلّي على أبيه حين مات، فصلى عليه. ثم نزل النهي عن الصلاة على من مات من المنافقين والقيام على قبره.'],
+ [9,113,113,4675,'عند وفاة أبي طالب قال النبي ﷺ إنه سيستغفر له ما لم يُنهَ عن ذلك. فنزل النهي عن الاستغفار للمشركين بعد أن تبيّن أنهم من أصحاب الجحيم.'],
+ [9,118,118,4677,'تخلّف كعب بن مالك وصاحباه عن غزوة تبوك وصدقوا في إخبار النبي ﷺ بحالهم. وبعد ما لحقهم من الضيق، نزل خبر قبول توبتهم.'],
+ [17,85,85,4721,'سأل نفر من اليهود النبي ﷺ عن الروح، فسكت حينًا ثم تلا عليهم الجواب الذي أوحاه الله إليه، كما يروي ابن مسعود رضي الله عنه.'],
+ [17,110,110,4722,'ذكر ابن عباس أن المشركين كانوا يسبّون القرآن إذا سمعوا جهر النبي ﷺ به في مكة. فأُمر بالتوسط في القراءة ليسمعه أصحابه.'],
+ [24,6,9,4747,'اتهم هلال بن أمية زوجته ولم يكن معه شهود. وحين طُلبت منه البيّنة نزلت آيات اللعان، وفيها بيان الشهادات التي يؤديها كل من الزوجين.'],
+ [24,11,20,4750,'تروي عائشة رضي الله عنها أن أهل الإفك اتّهموها بالباطل بعد عودتها من سفر. فأنزل الله براءتها، وبيّنت الآيات كيف ينبغي للمؤمنين أن يتلقّوا مثل هذا الخبر.'],
+ [24,22,22,4750,'حلف أبو بكر رضي الله عنه أن يقطع النفقة عن مِسطح لمشاركته في حديث الإفك. فلما نزلت الآية تحث على العفو والصفح عاد إلى الإنفاق عليه.'],
+ [25,68,68,4810,'سأل أناس من المشركين ممن أكثروا من القتل والزنا إن كان لهم سبيل للتكفير عما مضى. فذُكرت هذه الآية في جوابهم مع آية الرجاء من سورة الزمر.'],
+ [33,37,37,4787,'روى أنس رضي الله عنه أن هذا الموضع من الآية نزل في شأن زينب بنت جحش وزيد بن حارثة رضي الله عنهما.'],
+ [33,53,53,4791,'بعد وليمة زواج النبي ﷺ بزينب بنت جحش بقي بعض الضيوف يتحدثون. فوردت الآية بآداب دخول بيوت النبي ﷺ والانصراف بعد الطعام والحجاب.'],
+ [39,53,53,4810,'جاء أناس من المشركين أثقلتهم ذنوب القتل والزنا، وسألوا النبي ﷺ هل لما فعلوه كفارة. فنزل النداء بألّا ييأس المسرفون من رحمة الله.'],
+ [49,2,2,4845,'عند قدوم وفد بني تميم اختلف أبو بكر وعمر رضي الله عنهما فيمن يُؤمّر عليهم، فارتفع صوتاهما بحضرة النبي ﷺ. فنزل النهي عن رفع الصوت فوق صوته.'],
+ [59,9,9,4889,'استضاف رجل من الأنصار وزوجته ضيف النبي ﷺ، ولم يكن في بيتهما إلا طعام الصبية. فآثرا الضيف على نفسيهما، ونزل الثناء على هذا الإيثار.'],
+ [60,1,1,4890,'كتب حاطب بن أبي بلتعة إلى أهل مكة بخبر من أمر النبي ﷺ، فأرسل النبي من استردّ الكتاب. وذُكر في الرواية أن أول السورة نزل في شأنه.'],
+ [62,11,11,4899,'وصلت قافلة تجارية إلى المدينة يوم الجمعة فانصرف إليها عدد من الحاضرين ولم يبق مع النبي ﷺ إلا اثنا عشر رجلًا، فنزلت الآية في ذلك.'],
+ [63,1,1,4904,'نقل زيد بن أرقم ما سمعه من عبد الله بن أُبيّ، فأنكر القوم وحلفوا أنهم لم يقولوه. فنزل صدر سورة المنافقون تصديقًا لزيد.'],
+ [66,5,5,4916,'لما تظاهرت بعض أمهات المؤمنين بدافع الغيرة، خاطبهن عمر رضي الله عنه محذّرًا من أن يبدل الله نبيّه خيرًا منهن. فنزلت الآية موافقةً لقوله.'],
+ [74,1,5,4925,'بعد فترة انقطاع الوحي رأى النبي ﷺ الملك الذي جاءه بحراء، فرجع خائفًا وطلب أن يغطّوه. فنزل صدر المدّثّر يأمره بالإنذار وتعظيم ربه.'],
+ [75,16,19,5044,'كان النبي ﷺ يحرّك لسانه مسارعًا إلى حفظ ما يلقيه جبريل عليه السلام. فوجّهه الله إلى الاستماع، وتكفّل بجمع القرآن له وبيانه.'],
+ [93,1,3,4950,'مرض النبي ﷺ فلم يقم الليل ليلتين أو ثلاثًا. فعيّرته امرأة وزعمت أن صاحبه قد تركه، فنزل مطلع الضحى ينفي أن يكون ربّه قد ودّعه أو أبغضه.'],
+ [96,1,5,4953,'في بدء الوحي جاء جبريل عليه السلام إلى النبي ﷺ في غار حراء وأمره بالقراءة، ثم أقرأه الآيات الخمس الأولى من سورة العلق.'],
+ [111,1,1,4971,'جمع النبي ﷺ قومه على الصفا لينذرهم، فردّ عليه أبو لهب مستنكرًا دعوته. فنزل مطلع سورة المسد في شأنه.']
+ ].map(([s,start,end,id,text])=>({s,start,end,text,source:'صحيح البخاري، حديث '+id,url:'https://sunnah.com/bukhari:'+id}));
+ const find=(s,a)=>reports.find(r=>r.s===s&&a>=r.start&&a<=r.end);
+ const label=r=>W.state.quran[r.s-1].name+' · '+(r.end===r.start?'الآية '+W.num(r.start):'الآيات من '+W.num(r.start)+' إلى '+W.num(r.end));
  const panel=()=>document.getElementById('studyPanel');
- const asbab={
- '111:1':{summary:'نزلت في أبي لهب بعدما رد على دعوة النبي صلى الله عليه وسلم عند إنذاره قومه على الصفا.',source:'صحيح البخاري، كتاب التفسير، حديث 4971',url:'https://sunnah.com/bukhari:4971'},
- '96:1':{summary:'في بدء الوحي، جاء جبريل عليه السلام إلى النبي صلى الله عليه وسلم في غار حراء وأمره بالقراءة.',source:'صحيح البخاري، كتاب التفسير، حديث 4953',url:'https://sunnah.com/bukhari:4953'},
- '24:11':{summary:'نزلت آيات الإفك في براءة أم المؤمنين عائشة رضي الله عنها مما اتهمها به أهل الإفك.',source:'صحيح البخاري، كتاب التفسير، حديث 4750',url:'https://sunnah.com/bukhari:4750'}
- };
- function link(label,url){const a=document.createElement('a');a.textContent=label;a.href=url;a.target='_blank';a.rel='noopener noreferrer';return a}
- function show(text,label,url){const p=panel();p.hidden=false;p.replaceChildren();const b=document.createElement('p');b.textContent=text;p.append(b);if(url){const a=link('التوثيق','#sources/study/'+selected.s+':'+selected.a);a.removeAttribute('target');p.append(a)}}
- async function tafsir(){if(!selected)return;const {s,a}=selected,id=++request;show('جارٍ جلب التفسير الميسر…');const key='wird9:tafsir:'+s+':'+a;
- try{let row;try{row=JSON.parse(localStorage.getItem(key)||'null')}catch{}if(!row)row=await OfflineKit.tafsir(s,a);if(!row||Number(row.sura)!==s||Number(row.aya)!==a||typeof row.translation!=='string'||!row.translation.trim()){const res=await fetch('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/'+s+'/'+a,{signal:AbortSignal.timeout(12000)});if(!res.ok)throw Error('source');row=(await res.json()).result;if(Number(row?.sura)!==s||Number(row?.aya)!==a||typeof row.translation!=='string'||!row.translation.trim())throw Error('invalid');try{localStorage.setItem(key,JSON.stringify(row))}catch{}}if(id===request)show(row.translation+(row.footnotes?'\n'+row.footnotes:''),'التفسير الميسر — مجمع الملك فهد، عبر موسوعة القرآن الكريم','https://quranenc.com/ar/browse/arabic_moyassar/'+s);
- }catch{if(id===request)show('تعذر جلب التفسير الموثق لهذه الآية. يلزم الاتصال بالإنترنت أول مرة.','فتح مصدر التفسير الميسر','https://quranenc.com/ar/browse/arabic_moyassar/'+s)}}
- function reason(){if(!selected)return;++request;const row=asbab[selected.s+':'+selected.a];if(row)show('خلاصة الرواية: '+row.summary,row.source,row.url);else show('لم تُضف رواية موثقة لسبب نزول هذه الآية إلى قاعدة المنصة حتى الآن. لا يعني ذلك عدم وجود سبب نزول ثابت.','مراجعة روايات أسباب النزول في الدرر السنية','https://dorar.net/hadith-category/cat/c76854900d138eaf53cbc4b9a30bdc3a')}
- document.addEventListener('DOMContentLoaded',()=>{document.getElementById('studyTafsir').onclick=tafsir;document.getElementById('studyAsbab').onclick=reason});
- return {references:()=>Object.entries(asbab),reset(s,a){selected={s,a};++request;panel().hidden=true;panel().replaceChildren()}}
+ let selected,request=0;
+ function activate(tab){
+  ++request;
+  for(const id of ['studyTafsir','studyAsbab'])document.getElementById(id).setAttribute('aria-pressed',String(id===tab));
+  const p=panel();p.hidden=!tab;p.replaceChildren();return request;
+ }
+ function element(tag,text,cls){
+  const el=document.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el;
+ }
+ function reading(title,body,ref,notes=''){
+  const root=panel(),header=element('div','','reading-actions'),copy=element('button','','btn small');
+  const source=element('small',ref,'reading-ref');
+  copy.innerHTML=uiIcon('copy')+' نسخ';
+  const verse=document.getElementById('drawerTitle').textContent;
+  copy.onclick=()=>copyReading([verse,title,body,notes,ref].filter(Boolean).join('\n\n'));
+  header.append(element('strong',title),copy);
+  root.replaceChildren(header,element('p',body,'reading-body'));
+  if(notes)root.append(element('p',notes,'reading-note'));
+  root.append(source);
+ }
+ function index(){
+  const d=document.createElement('details');d.className='reasons-index';
+  d.append(element('summary','فهرس أسباب النزول · '+W.num(reports.length)+' رواية'));
+  for(const r of reports){
+   const b=element('button',label(r),'reason-link');
+   b.type='button';b.onclick=()=>{openDrawer(r.s,r.start);reason()};
+   d.append(b);
+  }
+  return d;
+ }
+ async function tafsir(){
+  if(!selected)return;
+  const {s,a}=selected,id=activate('studyTafsir'),key='wird9:tafsir:'+s+':'+a;
+  panel().textContent='جارٍ تحميل التفسير الميسّر…';
+  const matches=row=>Number(row?.sura)===s&&Number(row?.aya)===a&&typeof row.translation==='string'&&row.translation.trim();
+  try{
+   let row=await OfflineKit.tafsir(s,a);
+   if(!matches(row))try{row=JSON.parse(localStorage.getItem(key))}catch{}
+   if(!matches(row)){
+    const res=await fetch('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/'+s+'/'+a,{signal:AbortSignal.timeout(12000)});
+    if(!res.ok)throw Error();
+    row=(await res.json()).result;if(!matches(row))throw Error();
+    try{localStorage.setItem(key,JSON.stringify(row))}catch{}
+   }
+   if(id===request)reading('التفسير الميسّر',row.translation.trim(),'موسوعة القرآن الكريم · التفسير الميسّر',typeof row.footnotes==='string'?row.footnotes.trim():'');
+  }catch{
+   if(id!==request)return;
+   const retry=element('button','إعادة المحاولة','btn small');retry.onclick=tafsir;
+   panel().replaceChildren(element('p','تعذّر تحميل تفسير هذه الآية والتحقق من رقمه. تأكد من الاتصال ثم أعد المحاولة.'),retry);
+  }
+ }
+ function reason(){
+  if(!selected)return;
+  activate('studyAsbab');
+  const r=find(selected.s,selected.a);
+  if(r)reading('سبب النزول · '+label(r),r.text,'خلاصة الرواية من '+r.source);
+  else panel().append(element('p','لم تُضف رواية موثقة لهذه الآية في الفهرس الحالي. ليست لكل آية حادثة خاصة بنزولها.'));
+  panel().append(index());
+ }
+ document.addEventListener('DOMContentLoaded',()=>{
+  document.getElementById('studyTafsir').onclick=tafsir;
+  document.getElementById('studyAsbab').onclick=reason;
+ });
+ return {index,references:()=>reports.map(r=>[r.s+':'+r.start,r]),reset(s,a){
+  selected={s,a};activate(null);
+  document.getElementById('studyAsbab').classList.toggle('has-report',!!find(s,a));
+ }};
 })();
 const PrayerView=(()=>{
  const names=[['Fajr','الفجر'],['Sunrise','الشروق'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']];
@@ -26,29 +135,125 @@ const PrayerView=(()=>{
  const cities=['الرياض','مكة المكرمة','المدينة المنورة','جدة','الدمام','أبها','تبوك','الحريق','الطائف','بريدة','حائل','جازان','نجران','سكاكا','عرعر','الخرج','الأحساء','الخبر','القطيف','ينبع','الجبيل','الباحة','القريات','حفر الباطن'];
  function currentPreference(){const old=getPref();return old&&!old.default&&(old.city||Number.isFinite(old.lat))?old:{city:'الطائف',default:true}}
  function settings(id){const mount=document.getElementById(id);if(!mount)return;const p=currentPreference();mount.innerHTML='<section class="audio-card location-settings"><h2>مواقيت الصلاة والموقع</h2><p class="muted">تُعرض المواقيت تلقائيًا في الرئيسية. المدينة الابتدائية الطائف حتى تغيّرها.</p><label for="prayerCity">المدينة</label><input id="prayerCity" class="input" list="saCities" placeholder="مدينة سعودية"><datalist id="saCities">'+cities.map(c=>'<option>'+c+'</option>').join('')+'</datalist><div class="chips"><button id="prayerManual" class="btn primary">حفظ المدينة</button><button id="prayerGPS" class="btn">'+uiIcon('location')+' استخدام الموقع الحالي</button></div><p id="locationStatus" role="status" class="muted"></p><p class="muted">طريقة الحساب: أم القرى · ١٢ ساعة.</p></section>';
+ iqamaSettings(mount);
  const city=document.getElementById('prayerCity'),msg=document.getElementById('locationStatus');city.value=p.city||'';msg.textContent=p.city?(p.default?'الطائف — افتراضي':p.city):'الموقع المحفوظ';
  document.getElementById('prayerManual').onclick=()=>{const value=city.value.trim().slice(0,80);if(!value){msg.textContent='أدخل المدينة أولًا.';return}++serial;setPref({city:value});msg.textContent='تم حفظ المدينة؛ تُحدّث المواقيت تلقائيًا عند فتح الرئيسية.'};
  document.getElementById('prayerGPS').onclick=()=>{if(!navigator.geolocation){msg.textContent='تحديد الموقع غير متاح.';return}const id=++serial;msg.textContent='يُرسل موقعك التقريبي لمزود حساب المواقيت بعد إذنك.';navigator.geolocation.getCurrentPosition(pos=>{if(id!==serial||!mount.isConnected)return;const p={lat:Number(pos.coords.latitude.toFixed(2)),lon:Number(pos.coords.longitude.toFixed(2))};setPref(p);city.value='';msg.textContent='تم حفظ الموقع التقريبي؛ تُعرض المواقيت تلقائيًا.'},()=>{if(id===serial)msg.textContent='تعذر تحديد الموقع، اختر المدينة يدويًا.'},{timeout:10000,maximumAge:300000})};
  }
  function render(target='content'){
  const mount=document.getElementById(target);if(!mount)return;activeDate=day();activePref=currentPreference();
- mount.innerHTML='<section class="prayer-panel '+(target==='homePrayer'?'prayer-compact':'')+'"><div class="panel-heading"><div><span class="overline">تقويم أم القرى</span><h2>مواقيت الصلاة</h2></div><a href="#settings" class="prayer-settings-link" aria-label="إعدادات مواقيت الصلاة">'+uiIcon('settings')+' <span>الموقع</span></a><span id="prayerDayLabel" class="date-chip"></span></div><p id="prayerStatus" role="status" class="prayer-meta"></p><div id="prayerTimes" class="prayer-grid"></div><p class="prayer-meta prayer-attribution">أوقات محسوبة بطريقة أم القرى</p></section>';
+ mount.innerHTML='<section class="prayer-panel '+(target==='homePrayer'?'prayer-compact':'')+'"><div class="panel-heading"><div><span class="overline">تقويم أم القرى</span><h2>مواقيت الصلاة</h2></div><a href="#settings" class="prayer-settings-link" aria-label="إعدادات مواقيت الصلاة">'+uiIcon('settings')+' <span>الموقع</span></a><span id="prayerDayLabel" class="date-chip"></span></div><p id="prayerStatus" role="status" class="prayer-meta"></p><div id="nextPrayer" class="next-prayer-banner" hidden></div><div id="prayerTimes" class="prayer-grid"></div><p class="prayer-meta prayer-attribution">الإقامة تقديرية وتختلف حسب المسجد · <a href="#settings">ضبط المدد</a></p></section>';
  label();load(activePref);
  }
  function label(){const el=document.getElementById('prayerDayLabel');if(el){const [d,m,y]=(activeDate||day()).split('-').map(Number),dates=CalendarView.formatBoth(new Date(Date.UTC(y,m-1,d,12)));el.textContent=dates.hijri+' · '+dates.gregorian}}
  function format12(value){const [h,m]=value.slice(0,5).split(':').map(Number);return {time:String(h%12||12)+':'+String(m).padStart(2,'0'),period:h<12?'ص':'م',minutes:h*60+m}}
- function nextPrayer(data,date){if(date!==day())return null;const parts=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).formatToParts(new Date());const n=Number(parts.find(x=>x.type==='hour').value)*60+Number(parts.find(x=>x.type==='minute').value);return names.find(([k])=>k!=='Sunrise'&&format12(data.timings[k]).minutes>n)?.[0]||null}
+ const defaultDelays={Fajr:25,Dhuhr:15,Asr:15,Maghrib:10,Isha:15};
+ const prayerNames=names.filter(([k])=>k!=='Sunrise');
+ const delayKey='wird:iqama-minutes';
+ function delays(){
+  const values={...defaultDelays};
+  try{
+   const saved=JSON.parse(localStorage.getItem(delayKey));
+   for(const [k] of prayerNames)if(Number.isInteger(saved?.[k])&&saved[k]>=0&&saved[k]<=90)values[k]=saved[k];
+  }catch{}
+  return values;
+ }
+ function iqamaSettings(mount){
+  const form=document.createElement('form'),values=delays();
+  form.className='audio-card iqama-settings';
+  form.innerHTML='<h2>'+uiIcon('prayer')+' الإقامة التقديرية</h2><p class="muted">اضبط عدد الدقائق بين الأذان والإقامة حسب مسجدك. القيم الأولية أمثلة، وقد تختلف الإقامة من مسجد لآخر.</p><div class="delay-fields">'+
+   prayerNames.map(([k,title])=>'<label>'+title+'<input class="input" type="number" min="0" max="90" step="1" required inputmode="numeric" name="'+k+'" value="'+values[k]+'"></label>').join('')+
+   '</div><div class="chips"><button class="btn primary">حفظ المدد</button><button type="button" class="btn" id="resetDelays">استعادة القيم الأولية</button></div><p role="status"></p>';
+  form.onsubmit=ev=>{
+   ev.preventDefault();
+   const data=Object.fromEntries(prayerNames.map(([k])=>[k,form.elements[k].valueAsNumber]));
+   try{localStorage.setItem(delayKey,JSON.stringify(data));form.lastElementChild.textContent='حُفظت المدد لهذا الجهاز.'}
+   catch{form.lastElementChild.textContent='تعذّر حفظ المدد في المتصفح.'}
+  };
+  form.querySelector('#resetDelays').onclick=()=>{for(const [k] of prayerNames)form.elements[k].value=defaultDelays[k];form.requestSubmit()};
+  mount.append(form);
+ }
+ const clock=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Riyadh',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+ function tomorrow(date){
+  const [d,m,y]=date.split('-').map(Number),t=new Date(Date.UTC(y,m-1,d+1,12));
+  return [t.getUTCDate(),t.getUTCMonth()+1,t.getUTCFullYear()].map(v=>String(v).padStart(2,'0')).join('-');
+ }
+ function readable(minutes){
+  const h=Math.floor(minutes/60)%24;
+  return (h%12||12)+':'+String(minutes%60).padStart(2,'0')+' '+(h<12?'ص':'م');
+ }
  function valid(data,date){return data?.date?.gregorian?.date===date&&names.every(([k])=>/^([01]\d|2[0-3]):[0-5]\d(?:\s|$)/.test(data?.timings?.[k]||''))}
- async function load(p){activePref=p;const id=++serial,date=activeDate||day(),key='wird10:prayer:'+date+':'+JSON.stringify(p);const box=document.getElementById('prayerTimes');if(!box)return;lastData=null;box.replaceChildren();for(const [k,title] of names){const row=document.createElement('div');row.className='prayer-row';const label=document.createElement('span'),time=document.createElement('strong');label.textContent=title;time.textContent='—';row.append(label,time);box.append(row)}label();status('جارٍ جلب المواقيت…');try{let data;let cached=false;try{const saved=JSON.parse(localStorage.getItem(key)||'null');if(valid(saved,date)){data=saved;cached=true}}catch{}if(!data){data=await savedDay(p,date);if(data)cached=true}if(!data){const query=new URLSearchParams({method:'4',school:'0',timezonestring:'Asia/Riyadh',calendarMethod:'UAQ'});let endpoint;if(p.city){endpoint='timingsByCity';query.set('city',p.city==='الطائف'?'Taif':p.city);query.set('country','Saudi Arabia')}else{endpoint='timings';query.set('latitude',String(p.lat));query.set('longitude',String(p.lon))}const r=await fetch('https://api.aladhan.com/v1/'+endpoint+'/'+date+'?'+query,{signal:AbortSignal.timeout(12000)});if(!r.ok)throw Error('network');const j=await r.json();if(j.code!==200||!valid(j.data,date))throw Error('invalid');data=j.data;try{localStorage.setItem(key,JSON.stringify(data))}catch{}}
- if(id!==serial||!box.isConnected)return;box.replaceChildren();lastData={data,date,box};const next=nextPrayer(data,date);for(const [k,title] of names){const row=document.createElement('div');row.className='prayer-row'+(k===next?' next-prayer':'');row.dataset.prayer=k;const l=document.createElement('span'),v=document.createElement('strong'),suffix=document.createElement('small');const t=format12(data.timings[k]);l.textContent=title;v.textContent=t.time;v.dir='ltr';suffix.textContent=t.period;const wrap=document.createElement('div');wrap.className='prayer-hour';wrap.append(v,suffix);row.append(l,wrap);if(k===next){const mark=document.createElement('small');mark.className='next-label';mark.textContent='الصلاة القادمة';row.append(mark)}box.append(row)}status((p.city||'موقعك المحدد')+(p.default?' (افتراضي)':'')+(cached?' · محفوظ لهذا اليوم':' · طريقة أم القرى')+(date===day()&&!next?' · انتهت صلوات اليوم':''));
- }catch{if(id===serial&&box.isConnected){status('تعذر جلب المواقيت. تحقق من الاتصال أو المدينة.');const retry=document.createElement('button');retry.className='btn small';retry.textContent='إعادة المحاولة';retry.onclick=()=>load(p);box.append(retry)}}}
- function selectDate(date){activeDate=date;label();if(activePref&&(activePref.city||Number.isFinite(activePref.lat)))load(activePref);else status('حدد موقعك أو مدينتك أولًا.')}
- function tick(){const x=lastData;if(!x?.box.isConnected)return;const next=nextPrayer(x.data,x.date);for(const row of x.box.querySelectorAll('[data-prayer]')){const on=row.dataset.prayer===next;row.classList.toggle('next-prayer',on);const old=row.querySelector('.next-label');if(!on)old?.remove();else if(!old){const s=document.createElement('small');s.className='next-label';s.textContent='الصلاة القادمة';row.append(s)}}}
+ async function schedule(p,date){
+  const key='wird10:prayer:'+date+':'+JSON.stringify(p);
+  try{const saved=JSON.parse(localStorage.getItem(key));if(valid(saved,date))return saved}catch{}
+  const data=await savedDay(p,date);if(data)return data;
+  const query=new URLSearchParams({method:'4',school:'0',timezonestring:'Asia/Riyadh',calendarMethod:'UAQ'});
+  let endpoint='timings';
+  if(p.city){endpoint='timingsByCity';query.set('city',p.city==='الطائف'?'Taif':p.city);query.set('country','Saudi Arabia')}
+  else{query.set('latitude',p.lat);query.set('longitude',p.lon)}
+  const r=await fetch('https://api.aladhan.com/v1/'+endpoint+'/'+date+'?'+query,{signal:AbortSignal.timeout(12000)});
+  if(!r.ok)throw Error('network');
+  const j=await r.json();
+  if(j.code!==200||!valid(j.data,date))throw Error('invalid');
+  try{localStorage.setItem(key,JSON.stringify(j.data))}catch{}
+  return j.data;
+ }
+ async function load(p){
+  activePref=p;
+  const id=++serial,date=activeDate||day(),box=document.getElementById('prayerTimes'),banner=document.getElementById('nextPrayer');
+  if(!box)return;
+  lastData=null;box.replaceChildren();banner.hidden=true;label();status('جارٍ جلب المواقيت…');
+  try{
+   const data=await schedule(p,date);
+   if(id!==serial||!box.isConnected)return;
+   const offset=delays(),times={};
+   for(const [k,title] of names){
+    const t=format12(data.timings[k]);times[k]=t.minutes;
+    const row=document.createElement('div');row.className='prayer-row';row.dataset.prayer=k;
+    const icon=({Fajr:'morning',Sunrise:'sun',Dhuhr:'sun',Asr:'sun',Maghrib:'evening',Isha:'moon'})[k];
+    row.innerHTML='<span>'+uiIcon(icon)+title+'</span><div class="prayer-hour" aria-label="'+(k==='Sunrise'?title:'الأذان')+' '+readable(t.minutes)+'"><strong dir="ltr">'+t.time+'</strong><small>'+t.period+'</small></div>'+
+      (k==='Sunrise'?'<small class="iqama-hour">بلا إقامة</small>':'<small class="iqama-hour">إقامة <bdi>'+readable(t.minutes+offset[k])+'</bdi></small>');
+    box.append(row);
+   }
+   status((p.city||'موقعك المحدد')+' · أذان أم القرى');
+   lastData={date,box,banner,times,offset,p,live:date===day()};tick();
+  }catch{
+   if(id!==serial||!box.isConnected)return;
+   status('تعذر جلب المواقيت. تحقق من الاتصال أو المدينة.');
+   const retry=document.createElement('button');retry.className='btn small';retry.textContent='إعادة المحاولة';retry.onclick=()=>load(p);box.append(retry);
+  }
+ }
+ function selectDate(date){activeDate=date;label();if(activePref)load(activePref)}
+ function tick(){
+  const x=lastData;if(!x?.box.isConnected)return;
+  if(x.date!==day()){if(x.live)selectDate(day());return}
+  x.live=true;
+  const now=format12(clock.format(new Date())).minutes;
+  const [key,title]=prayerNames.find(([k])=>x.times[k]>now)||['Fajr','الفجر'];
+  const tomorrowFajr=now>=x.times.Isha;
+  const pending=prayerNames.find(([k])=>x.times[k]<=now&&now<x.times[k]+x.offset[k]);
+  if(tomorrowFajr&&!x.future&&!x.loading&&!x.failed){
+   x.loading=true;
+   schedule(x.p,tomorrow(x.date)).then(v=>{x.future=format12(v.timings.Fajr)}).catch(()=>{x.failed=true}).finally(()=>{x.loading=false;if(lastData===x)tick()});
+  }
+  for(const row of x.box.children)row.classList.toggle('next-prayer',!tomorrowFajr&&row.dataset.prayer===key);
+  const minute=tomorrowFajr?x.future?.minutes:x.times[key],left=minute+(tomorrowFajr?1440:0)-now;
+  const label=tomorrowFajr?'فجر الغد':title;
+  const remaining=Number.isFinite(left)?'<span>متبقّي <bdi dir="ltr">'+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'</bdi></span>':'';
+  const when=Number.isFinite(minute)?'<bdi>'+readable(minute)+'</bdi>':x.failed?'<button class="btn small">إعادة المحاولة</button>':'جارٍ حساب الوقت…';
+  const iq=pending?'<small>إقامة '+pending[1]+' التقديرية بعد '+(x.times[pending[0]]+x.offset[pending[0]]-now).toLocaleString('ar-SA')+' د</small>':'';
+  const html='<div>'+uiIcon(key==='Isha'?'moon':key==='Fajr'?'morning':'prayer')+'<span>الأذان القادم</span><strong>'+label+'</strong>'+when+remaining+'</div>'+iq;
+  if(html!==x.rendered){x.banner.innerHTML=html;x.rendered=html;x.banner.hidden=false;
+   if(x.failed)x.banner.querySelector('button').onclick=()=>{x.failed=false;tick()};
+  }
+ }
+ window.addEventListener('online',()=>{if(lastData?.failed){lastData.failed=false;tick()}else if(!lastData&&document.getElementById('prayerTimes'))load(currentPreference())});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)tick()});
  function monthKey(p,y,m){return new URL('./data/offline-prayer/'+encodeURIComponent(p.city?'city:'+p.city:'gps:'+p.lat+','+p.lon)+'/'+y+'/'+m,location.href).href}
  async function savedDay(p,date){try{const [,m,y]=date.split('-').map(Number),c=await caches.open('quran-prayer-calendar-v1'),r=await c.match(monthKey(p,y,m));if(!r)return null;const rows=await r.json();return rows.find(v=>valid(v,date))||null}catch{return null}}
  async function saveCalendar(report,signal){const p=currentPreference(),[,m,y]=day().split('-').map(Number),c=await caches.open('quran-prayer-calendar-v1');let done=0;for(let i=0;i<12;i++){if(signal?.aborted)throw Error('توقف الحفظ');const d=new Date(Date.UTC(y,m-1+i,1)),yy=d.getUTCFullYear(),mm=d.getUTCMonth()+1,key=monthKey(p,yy,mm),days=new Date(Date.UTC(yy,mm,0)).getUTCDate();const check=rows=>Array.isArray(rows)&&rows.length===days&&rows.every((r,j)=>valid(r,String(j+1).padStart(2,'0')+'-'+String(mm).padStart(2,'0')+'-'+yy));try{const old=await c.match(key);if(old&&check(await old.json())){report(++done,12);continue}const q=new URLSearchParams({method:'4',school:'0',timezonestring:'Asia/Riyadh',calendarMethod:'UAQ'});let endpoint;if(p.city){endpoint='calendarByCity';q.set('city',p.city==='الطائف'?'Taif':p.city);q.set('country','Saudi Arabia')}else{endpoint='calendar';q.set('latitude',p.lat);q.set('longitude',p.lon)}const r=await fetch('https://api.aladhan.com/v1/'+endpoint+'/'+yy+'/'+mm+'?'+q,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});if(!r.ok)throw Error('calendar');const j=await r.json();if(j.code!==200||!check(j.data))throw Error('calendar');const compact=j.data.map(x=>({date:{gregorian:{date:x.date.gregorian.date}},timings:Object.fromEntries(names.map(([k])=>[k,x.timings[k]]))}));await c.put(key,new Response(JSON.stringify(compact),{headers:{'Content-Type':'application/json'}}));report(++done,12)}catch(e){if(signal?.aborted)throw e;report(done,12)}}return done}
  async function calendarCount(){try{const p=currentPreference(),[,m,y]=day().split('-').map(Number),c=await caches.open('quran-prayer-calendar-v1');let n=0;for(let i=0;i<12;i++){const d=new Date(Date.UTC(y,m-1+i,1));if(await c.match(monthKey(p,d.getUTCFullYear(),d.getUTCMonth()+1)))n++}return n}catch{return 0}}
- setInterval(tick,30000);return {render,settings,selectDate,format12,saveCalendar,currentPreference,savedDay,calendarCount}
+ setInterval(tick,10000);return {render,settings,selectDate,format12,saveCalendar,currentPreference,savedDay,calendarCount}
 })();
 
 const DailyDevotion=(()=>{

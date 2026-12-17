@@ -12,6 +12,8 @@ let countsDate=dayKey();
 function refreshCounts(){const d=dayKey();if(countsDate!==d){countsDate=d;state.counts=get('counts-day-'+d,{})}}
 let toastTimeout;
 function toast(message){$('toast').textContent=message;$('toast').hidden=false;clearTimeout(toastTimeout);toastTimeout=setTimeout(()=>$('toast').hidden=true,3200)}
+// Plain Arabic labels keep Quranic combining signs out of UI fonts. Verse text stays intact.
+const surahLabels='الفاتحة|البقرة|آل عمران|النساء|المائدة|الأنعام|الأعراف|الأنفال|التوبة|يونس|هود|يوسف|الرعد|إبراهيم|الحجر|النحل|الإسراء|الكهف|مريم|طه|الأنبياء|الحج|المؤمنون|النور|الفرقان|الشعراء|النمل|القصص|العنكبوت|الروم|لقمان|السجدة|الأحزاب|سبأ|فاطر|يس|الصافات|ص|الزمر|غافر|فصلت|الشورى|الزخرف|الدخان|الجاثية|الأحقاف|محمد|الفتح|الحجرات|ق|الذاريات|الطور|النجم|القمر|الرحمن|الواقعة|الحديد|المجادلة|الحشر|الممتحنة|الصف|الجمعة|المنافقون|التغابن|الطلاق|التحريم|الملك|القلم|الحاقة|المعارج|نوح|الجن|المزمل|المدثر|القيامة|الإنسان|المرسلات|النبأ|النازعات|عبس|التكوير|الانفطار|المطففين|الانشقاق|البروج|الطارق|الأعلى|الغاشية|الفجر|البلد|الشمس|الليل|الضحى|الشرح|التين|العلق|القدر|البينة|الزلزلة|العاديات|القارعة|التكاثر|العصر|الهمزة|الفيل|قريش|الماعون|الكوثر|الكافرون|النصر|المسد|الإخلاص|الفلق|الناس'.split('|');
 const surah=s=>state.quran[Number(s)-1];
 const verse=(s,a)=>surah(s)?.verses[Number(a)-1];
 const printedPage=(s,a)=>state.qcfIndex?.overrides?.[s+':'+a]||verse(s,a)?.page||1;
@@ -120,6 +122,7 @@ function renderHome(){
 }
 function renderLibrary(){
  $('content').innerHTML='<div class="section-head"><div><span class="overline">رواية حفص عن عاصم</span><h2>المصحف الشريف</h2></div><button class="btn primary" data-resume>متابعة القراءة</button></div>'+qSearchBar()+'<section class="library-panel"><div class="section-head"><h3>فهرس السور</h3><span>١١٤ سورة</span></div><div class="surah-grid">'+surahCards()+'</div></section>';
+ $('content').querySelector('.library-panel').before(VerseStudy.index());
 }
 function renderSaved(){
  const rows=state.marks.map(key=>{const parts=key.split(':').map(Number),v=verse(parts[0],parts[1]);if(!v)return '';return '<button class="search-result" data-open="'+parts[0]+':'+parts[1]+'"><span class="tag">سورة '+esc(surah(parts[0]).name)+' · الآية '+num(parts[1])+'</span><p>'+esc(basmala({...v,s:parts[0]}).text)+'</p><small>فتح الموضع ←</small></button>'}).join('');
@@ -134,7 +137,7 @@ function basmala(ayah){
 }
 function ayahHtml(v){
  let header='';
- if(v.id===1){header='<div class="surah-divider">۞ سُورَةُ '+esc(surah(v.s).name)+' ۞</div>';if(v.s!==1&&v.s!==9)header+='<div class="basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>'}
+ if(v.id===1){header='<div class="surah-divider">سورة '+esc(surah(v.s).name)+'</div>';if(v.s!==1&&v.s!==9)header+='<div class="basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>'}
  const info=basmala(v);
  return header+'<span class="ayah" role="button" tabindex="0" id="ayah-'+v.s+'-'+v.id+'" data-ayah="'+v.s+':'+v.id+'">'+esc(info.text)+' <span class="ayah-end-normal">﴿'+num(v.id)+'﴾</span> </span>';
 }
@@ -142,12 +145,38 @@ function toolbar(){
  const choose=state.quran.map(s=>'<option value="'+s.id+'" '+(state.surah===s.id?'selected':'')+'>'+esc(s.name)+'</option>').join('');
  const chosenMode=state.mode;
  const modes=[['mushaf','المصحف · ترتيب الأسطر'],['plain','قراءة متصلة'],['verses','آية بآية']].map(([id,label])=>'<option value="'+id+'" '+(chosenMode===id?'selected':'')+'>'+label+'</option>').join('');
- return '<div class="reader-controls reader-controls-simple"><div class="reader-main"><label>السورة<select id="surahSelect" aria-label="اختر السورة">'+choose+'</select></label><label>طريقة العرض<select id="modeSelect" aria-label="طريقة عرض القرآن">'+modes+'</select></label></div><details class="reader-extra"><summary>إعدادات الخط والحجم <span aria-hidden="true">⌄</span></summary><div class="reader-extra-body"><div class="font-kind">الخط الافتراضي للقراءة: نسخ عربي واضح، مع الاحتفاظ بالنص العثماني كاملًا دون تعديل.</div><label class="reader-font-control" for="quranFontSize">حجم الآيات<input id="quranFontSize" type="range" min="22" max="46" value="'+state.size+'"><output id="quranFontSizeValue">'+num(state.size)+'</output></label><div class="font-steps"><button class="btn small" data-size="-2" aria-label="تصغير الخط">أ−</button><button class="btn small" data-size="2" aria-label="تكبير الخط">أ+</button></div></div></details></div>';
+ return '<div class="reader-controls reader-controls-simple"><div class="reader-main"><label>السورة<select id="surahSelect" aria-label="اختر السورة">'+choose+'</select></label><label>طريقة العرض<select id="modeSelect" aria-label="طريقة عرض القرآن">'+modes+'</select></label></div><details class="reader-extra"><summary>إعدادات الخط والحجم <span aria-hidden="true">⌄</span></summary><div class="reader-extra-body"><div class="font-kind">يظهر خط مصحف المدينة عند توفر خط الصفحة، ويُعرض النص العثماني عند تعذّر تحميله.</div><label class="reader-font-control" for="quranFontSize">حجم الآيات<input id="quranFontSize" type="range" min="22" max="46" value="'+state.size+'"><output id="quranFontSizeValue">'+num(state.size)+'</output></label><div class="font-steps"><button class="btn small" data-size="-2" aria-label="تصغير الخط">أ−</button><button class="btn small" data-size="2" aria-label="تكبير الخط">أ+</button></div></div></details></div>';
 }
 function pageButtons(secondary=false){
  return '<div class="pagenav"><button class="btn small" data-page="-1" '+(state.page===1?'disabled':'')+'>→ السابقة</button><label>صفحة <input class="input" aria-label="رقم صفحة المصحف" id="'+(secondary?'pageInputBottom':'pageInput')+'" type="number" min="1" max="604" value="'+state.page+'"> من ٦٠٤</label><button class="btn small" data-page="1" '+(state.page===604?'disabled':'')+'>التالية ←</button></div>';
 }
-const QCF_FONT_CACHE=new Map();
+// Only paint a page's calligraphy after its own bundled font loads.
+ // Unicode beneath the ink remains selectable, searchable and accessible.
+async function pageFont(page){
+ const family='Madinah'+page;
+ if(document.fonts.check('20px '+family)&&[...document.fonts].some(f=>f.family===family&&f.status==='loaded'))return family;
+ const url='./fonts/qcf/QCF2'+String(page).padStart(3,'0')+'.ttf';
+ const face=await new FontFace(family,'url("'+url+'")').load();
+ document.fonts.add(face);
+ return family;
+}
+async function paintCalligraphy(target,page,layout){
+ if(!window.FontFace||!document.fonts)return;
+ const words=[...target.querySelectorAll('.printed-word')],glyphs=layout.lines.flatMap(l=>l.words||[]);
+ if(words.length!==glyphs.length||glyphs.some(w=>!w.qpcV2||!/^[\uFB50-\uFDFF]+$/u.test(w.qpcV2)))return;
+ try{
+  const family=await pageFont(page);
+  if(!target.isConnected)return;
+  words.forEach((word,i)=>word.dataset.ink=glyphs[i].qpcV2);
+  target.style.setProperty('--page-font',family);
+  target.classList.add('madinah-ink');
+  fitTextLines(target);
+ }catch{} // A page without its font still has the complete Uthmani text.
+}
+async function paintBasmala(){
+ if(!document.querySelector('.printed-basmala,.plain-basmala,.basmala'))return;
+ try{await pageFont(1);document.documentElement.classList.add('opening-ink')}catch{}
+}
 function fitMushafLines(){
  const container=document.querySelector('.qcf-lines');
  if(!container||!container.isConnected)return;
@@ -201,8 +230,8 @@ async function upgradeMushaf(page){
  const seen=new Map(),markers=new Set(),ids=new Set(),lines=[];
  for(const line of layout.lines){
  if(line.type==='blank')continue;
- if(line.type==='surah_name'){const s=surah(line.decor?.surah);if(!s){fallback();return}lines.push('<div class="printed-surah"><span>سُورَةُ '+esc(s.name)+'</span></div>');continue}
- if(line.type==='basmallah'){lines.push('<div class="printed-basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>');continue}
+ if(line.type==='surah_name'){const s=surah(line.decor?.surah);if(!s){fallback();return}lines.push('<div class="printed-surah"><span>سورة '+esc(s.name)+'</span></div>');continue}
+ if(line.type==='basmallah'){lines.push('<div class="printed-basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>');continue}
  if(line.type!=='text'){fallback();return}
  let html='';
  for(const w of line.words){const [s,a,i]=w.location.split(':').map(Number),key=s+':'+a,words=tokens.get(key);
@@ -216,10 +245,11 @@ async function upgradeMushaf(page){
  }
  if(markers.size!==canonical.size||[...canonical.keys()].some(k=>!markers.has(k))){fallback();return}
  target.innerHTML=lines.join('');target.dataset.lineLayout='source-aligned';
+ paintBasmala();paintCalligraphy(target,page,layout);
  if(status?.isConnected)status.textContent='نص عثماني قابل للتفاعل · ترتيب الأسطر من بيانات مصحف المدينة';
  mushafObserver?.disconnect();if(typeof ResizeObserver==='function'){mushafObserver=new ResizeObserver(()=>fitTextLines(target));mushafObserver.observe(target)}
  fitTextLines(target);document.fonts?.ready.then(()=>fitTextLines(target));
- paintVerses();if(state.ayah>1&&state.page===page)$('ayah-'+state.surah+'-'+state.ayah)?.scrollIntoView({block:'center',behavior:'auto'});
+ paintVerses();if((state.ayah>1||state.surah!==state.pages[page][0]?.s)&&state.page===page)$('ayah-'+state.surah+'-'+state.ayah)?.scrollIntoView({block:'center',behavior:'auto'});
  }catch{fallback()}
 }
 function plainVerseHtml(v,s){
@@ -228,8 +258,8 @@ function plainVerseHtml(v,s){
 }
 function renderPlainSurah(s){
  const sur=surah(s);
- const opening=s!==1&&s!==9?'<div class="plain-basmala" lang="ar">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>':'';
- return '<div class="plain-reader"><div class="plain-surah-heading">۞ سُورَةُ '+esc(sur.name)+' ۞</div>'+opening+'<div class="plain-verses" lang="ar">'+sur.verses.map(v=>plainVerseHtml(v,s)).join('')+'</div></div>';
+ const opening=s!==1&&s!==9?'<div class="plain-basmala" lang="ar">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>':'';
+ return '<div class="plain-reader"><div class="plain-surah-heading">سورة '+esc(sur.name)+'</div>'+opening+'<div class="plain-verses" lang="ar">'+sur.verses.map(v=>plainVerseHtml(v,s)).join('')+'</div></div>';
 }
 function renderQuran(){
  const s=surah(state.surah);
@@ -239,7 +269,7 @@ function renderQuran(){
  }else if(state.mode==='verses'){
   html+=s.verses.map(v=>{
    const item={...v,s:state.surah},clean=basmala(item);
-   const prefix=(v.id===1&&state.surah!==1&&state.surah!==9?'<div class="basmala">بِسْمِ اللَّهِ الرَّحْمَٰنِ الرَّحِيمِ</div>':'');
+   const prefix=(v.id===1&&state.surah!==1&&state.surah!==9?'<div class="basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>':'');
    return '<article class="verse-card" id="ayah-'+state.surah+'-'+v.id+'"><span class="tag">سورة '+esc(s.name)+' · '+num(v.id)+'</span><div class="verse-text">'+prefix+esc(clean.text)+'</div><div class="verse-buttons"><button class="btn primary small" data-ayah="'+state.surah+':'+v.id+'">'+uiIcon('play')+' الاستماع وخيارات الآية</button><button class="btn small" data-mark="'+state.surah+':'+v.id+'">'+(state.marks.includes(state.surah+':'+v.id)?'★ محفوظة':'☆ حفظ')+'</button></div></article>'
   }).join('');
  }else{
@@ -248,7 +278,7 @@ function renderQuran(){
   html+=pageButtons()+'<article class="quran-page '+(state.page<=2?'opening-page':'')+'" data-page-number="'+state.page+'"><div class="qpage-header"><span>الجزء '+num(first.juz)+'</span><span>سورة '+esc(surah(first.s).name)+'</span></div><div class="quran-text">'+page.map(ayahHtml).join('')+'</div><div class="qpage-footer"><span>'+num(state.page)+'</span></div></article><p class="mushaf-layout-status" id="mushafLayoutStatus" role="status">جارٍ ضبط أسطر الصفحة…</p>'+pageButtons(true)+'';
  }
  $('content').innerHTML=html;
- if(state.mode==='mushaf')upgradeMushaf(state.page);
+ if(state.mode==='mushaf')upgradeMushaf(state.page);else paintBasmala();
 
  $('focusReader').onclick=()=>{const on=document.body.classList.toggle('reading-focus');$('focusReader').setAttribute('aria-pressed',String(on));$('focusReader').innerHTML=uiIcon('focus')+(on?' إنهاء التركيز':' تركيز')};
 }
@@ -346,7 +376,7 @@ function paintVerses(scroll=false){
 }
 function followAudio(v){state.playing=v?v.s+':'+v.id:null;if(state.view!=='quran'){return}if(v){const page=printedPage(v.s,v.id);if(state.surah!==v.s||(state.mode==='mushaf'&&state.page!==page)){state.surah=v.s;state.page=page;state.ayah=v.id;history.replaceState(null,'','#quran/'+v.s+'/'+v.id);render()}}paintVerses(Boolean(v))}
 function closeDrawer(){state.selected=null;$('verseDrawer').hidden=true;$('overlay').hidden=true}
-function openDrawer(s,a){const v=verse(s,a);if(!v)return;state.selected={s,a};$('drawerTitle').textContent='سورة '+surah(s).name+' · الآية '+num(a);$('drawerText').textContent=basmala({...v,s}).text;$('drawerBookmark').innerHTML=uiIcon('saved')+(state.marks.includes(s+':'+a)?' إزالة العلامة':' حفظ العلامة');$('verseDrawer').hidden=false;$('overlay').hidden=false;VerseStudy.reset(s,a);updateDrawerAudio()}
+function openDrawer(s,a){const v=verse(s,a);if(!v)return;state.selected={s,a};$('drawerTitle').textContent='سورة '+surah(s).name+' · الآية '+num(a);$('drawerText').textContent=basmala({...v,s}).text;$('drawerBookmark').innerHTML=uiIcon('saved')+(state.marks.includes(s+':'+a)?' إزالة العلامة':' حفظ العلامة');$('verseDrawer').hidden=false;$('overlay').hidden=false;$('verseDrawer').scrollTop=0;VerseStudy.reset(s,a);updateDrawerAudio()}
 function mark(s,a){const key=s+':'+a;state.marks=state.marks.includes(key)?state.marks.filter(v=>v!==key):[...state.marks,key];save('marks',state.marks);toast('تم تحديث العلامة المرجعية');closeDrawer();render()}
 function pair(text){const [s,a]=String(text).split(':').map(Number);return verse(s,a)?{s,a}:null}
 function searchView(value){
@@ -418,7 +448,7 @@ function events(){
  $('drawerBookmark').onclick=()=>{if(state.selected)mark(state.selected.s,state.selected.a)};
  $('drawerLast').onclick=()=>{if(!state.selected)return;state.last=state.selected;save('last',state.last);toast('تم حفظ موضع القراءة');closeDrawer()};
  $('drawerHome').onclick=()=>{if(!state.selected)return;const {s,a}=state.selected,v=verse(s,a);if(v)DailyDevotion.add({key:'ayah:'+s+':'+a,text:v.text,ref:'سورة '+surah(s).name+' · الآية '+num(a),book:'القرآن الكريم',url:'#quran/'+s+'/'+a})};
- $('drawerCopy').onclick=()=>{if(!state.selected)return;navigator.clipboard.writeText(basmala({...verse(state.selected.s,state.selected.a),s:state.selected.s}).text).then(()=>{toast('تم نسخ الآية');closeDrawer()}).catch(()=>toast('تعذر النسخ'))};
+ $('drawerCopy').onclick=()=>{if(!state.selected)return;copyReading($('drawerText').textContent)};
  // Verse action buttons are handled once by the delegated document click listener.
  document.addEventListener('click',e=>{if(!e.target.closest('.smart-search')){const list=$('searchSuggestions');if(list)list.hidden=true;$('mainSearch')?.setAttribute('aria-expanded','false')}if(!e.target.closest('.horizontal-nav'))closeMoreMenu()});
  document.addEventListener('focusin',e=>{if(e.target.id==='mainSearch')qSuggestions()});
@@ -434,7 +464,7 @@ async function init(){
   const [q,h]=await Promise.all([qr.json(),hr.json()]);
   if(!Array.isArray(q)||q.length!==114||q.reduce((n,s)=>n+s.verses.length,0)!==6236)throw Error('بيانات المصحف غير مكتملة');
   if(!Array.isArray(h)||h.length<100)throw Error('بيانات الأذكار غير مكتملة');
-  state.quran=q;state.hisn=h;state.pages=Array.from({length:605},()=>[]);
+  state.quran=q.map(s=>({...s,name:surahLabels[s.id-1]}));state.hisn=h;state.pages=Array.from({length:605},()=>[]);
   let global=0;
   for(const s of q)for(const v of s.verses){
    const item={...v,s:s.id,global:++global};
@@ -453,6 +483,12 @@ async function init(){
    const res=await fetch('./data/mushaf/verse-page-index.json');
    if(res.ok){const idx=await res.json();if(idx.version===1&&idx.firstByPage?.length===604&&idx.overrides)state.qcfIndex=idx;}
   }catch{}
+  // Align the Unicode fallback and the interactive page with the same verified page index.
+  if(state.qcfIndex){
+   const pages=Array.from({length:605},()=>[]);
+   for(const v of state.flat)pages[printedPage(v.s,v.id)].push(v);
+   if(pages.slice(1).every(row=>row.length))state.pages=pages;
+  }
   route();OfflineKit.startAuto();
  }catch(e){$('content').innerHTML='<div class="empty">تعذر تشغيل الموقع: '+esc(e.message)+'<p>افتح الموقع أثناء الاتصال بالإنترنت ثم أعد المحاولة.</p></div>'}
  if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});

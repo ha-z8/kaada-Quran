@@ -208,9 +208,51 @@ try{
 
  await open('#settings');await page.locator('#settingsFont').waitFor();await page.locator('#saveOffline').waitFor();
  await page.locator('#settingsMode').selectOption('plain');
- await open('#fatwa');await page.locator('.fatwa-card').first().waitFor();assert.equal(await page.locator('.fatwa-card').count(),25);await page.locator('#fatwaScholar').selectOption('ابن عثيمين');assert.equal(await page.locator('.fatwa-card').count(),9);await page.locator('#fatwaSearch').fill('zzzz-no-result');assert.equal(await page.locator('.fatwa-card').count(),0);
+ await open('#fatwa');await page.locator('.fatwa-card').first().waitFor();assert.equal(await page.locator('.fatwa-card').count(),34);await page.locator('#fatwaScholar').selectOption('ابن عثيمين');assert.equal(await page.locator('.fatwa-card').count(),9);await page.locator('#fatwaSearch').fill('zzzz-no-result');assert.equal(await page.locator('.fatwa-card').count(),0);
  await open('#adhkar');await page.locator('[data-devotion="riyadh"]').click();assert.equal(await page.locator('[data-extra]').count(),6);
  await open('#sources');await page.locator('.sources-grid a').first().waitFor();await page.locator('#extraSources').waitFor();assert.equal(await page.locator('#studySources').count(),1);assert.equal(await page.locator('#rotationSources').count(),1);assert.match(await page.locator('.footer-credit').innerText(),/هزاع الهزاع/);
+ // The end of the year checks that tomorrow is a different calendar date.
+ const night=await ctx.newPage();
+ await night.clock.setFixedTime(new Date('2026-12-31T16:35:00Z'));
+ await night.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{
+  const date=new URL(route.request().url()).pathname.split('/').pop();
+  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:date==='01-01-2027'?'05:17':'05:15',Sunrise:'06:20',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}});
+ });
+ await night.goto(BASE+'/');
+ await night.locator('#nextPrayer').filter({hasText:'5:17'}).waitFor();
+ assert.match(await night.locator('#nextPrayer').innerText(),/فجر الغد/);
+ assert.match(await night.locator('#nextPrayer').innerText(),/إقامة العشاء/);
+ assert.equal(await night.locator('.iqama-hour bdi').count(),5);
+ await night.evaluate(()=>location.hash='settings');
+ await night.locator('input[name="Fajr"]').fill('19');
+ await night.locator('.iqama-settings .primary').click();
+ await night.clock.setFixedTime(new Date('2026-12-31T21:05:00Z'));
+ await night.evaluate(()=>location.hash='prayer');
+ await night.locator('.prayer-hour strong').first().waitFor();
+ assert.match(await night.locator('[data-prayer="Fajr"] .iqama-hour').innerText(),/5:36/);
+ assert.doesNotMatch(await night.locator('#nextPrayer').innerText(),/الغد/);
+ await night.close();
+ await open('#library');
+ assert.equal(await page.locator('.surah-card[data-surah="55"] strong').innerText(),'سورة الرحمن');
+ await page.locator('.reasons-index summary').click();
+ await page.locator('.reason-link').filter({hasText:'الضحى'}).click();
+ await page.locator('#studyPanel .reading-ref').filter({hasText:'4950'}).waitFor();
+ await page.locator('#drawerClose').click();
+ await open('#page/531');
+ await page.locator('#modeSelect').selectOption('mushaf');
+ await page.locator('.madinah-ink #ayah-55-18').waitFor();
+ assert.equal(await page.locator('.printed-basmala').count(),1);
+ assert.match(await page.locator('.printed-surah').textContent(),/الرحمن/);
+ assert.equal(await page.locator('#ayah-55-1').textContent().then(t=>t.trim().split(/\s+/).length),1);
+ await page.locator('#ayah-55-1').click();await page.locator('#drawerClose').click();
+ await open('#page/187');
+ assert.equal(await page.locator('.printed-basmala,.basmala').count(),0);
+ await open('#fatwa');
+ assert.equal(await page.locator('#fatwaScholar option').count(),6);
+ assert.equal(await page.locator('.fatwa-card a[href^="http"]').count(),0);
+ assert.equal(await page.locator('[data-copy-fatwa]').count(),34);
+ await page.locator('#fatwaScholar').selectOption('عبد الكريم الخضير');
+ assert.equal(await page.locator('.fatwa-card').count(),2);
  // Full offline package test: actual local page JSON, explicit external fixtures (not real prayer or tafsir content).
  const q=JSON.parse(fs.readFileSync(path.join(ROOT,'data/quran.json'),'utf8'));
  await ctx.route('https://quranenc.com/api/v1/translation/sura/arabic_moyassar/**',route=>{const s=Number(new URL(route.request().url()).pathname.split('/').pop());return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:q[s-1].verses.map(v=>({sura:String(s),aya:String(v.id),translation:'TEST FIXTURE ONLY '+s+':'+v.id,footnotes:''}))}})});
@@ -233,9 +275,9 @@ try{
  await page.locator('.plain-reader').waitFor();
  assert.equal(await page.locator('.plain-verse').count(),200,'Offline Quran complete');
  await open('#adhkar');await page.locator('.dhikr-card').first().waitFor();
- await open('#fatwa');assert.equal(await page.locator('.fatwa-card').count(),25,'Fatwa index available offline');
+ await open('#fatwa');assert.equal(await page.locator('.fatwa-card').count(),34,'Fatwa index available offline');
  await open('#storage');await page.locator('.storage-item').first().waitFor();assert.match(await page.locator('#storageInventory').innerText(),/604 \/ 604/);assert.equal(await page.locator('#bulkList [data-bulk-sura]').count(),114);await page.locator('#bulkAll').click();await page.waitForFunction(()=>document.querySelectorAll('#bulkList input:checked').length===114);await page.locator('#bulkNone').click();
- await open('#fatwa');assert.equal(await page.locator('.fatwa-answer').count(),25);await page.locator('.fatwa-answer summary').first().click();assert.ok(await page.locator('.fatwa-answer[open] p').first().isVisible());
+ await open('#fatwa');assert.equal(await page.locator('.fatwa-answer').count(),34);await page.locator('.fatwa-answer summary').first().click();assert.ok(await page.locator('.fatwa-answer[open] p').first().isVisible());
  await ctx.setOffline(false);
 
  for(const width of [320,375,390,430,768,1280]){

@@ -11,7 +11,7 @@ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.me
 try{
  await ctx.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{const date=new URL(route.request().url()).pathname.split('/').pop();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}})});
  await page.goto('http://127.0.0.1:39394/');await page.locator('.home-layout').waitFor();await page.locator('.prayer-hour strong').first().waitFor();assert.equal(await page.locator('#siteHijri').count(),1);
- await page.locator('#nav > a[data-view="fatwa"]').click();await page.locator('.fatwa-answer').first().waitFor();assert.equal(await page.locator('.fatwa-answer').count(),25);
+ await page.locator('#nav > a[data-view="fatwa"]').click();await page.locator('.fatwa-answer').first().waitFor();assert.equal(await page.locator('.fatwa-answer').count(),34);
  await page.locator('.fatwa-answer summary').first().click();assert.ok(await page.locator('.fatwa-answer[open] p').isVisible());
  await page.locator('#nav > a[data-view="library"]').click();await page.locator('.surah-card').first().waitFor();assert.equal(await page.locator('.surah-card').count(),114);
  await page.locator('.surah-card').first().click();await page.locator('#modeSelect').selectOption('plain');assert.equal(await page.locator('.plain-verse').count(),7);
