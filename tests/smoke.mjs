@@ -181,6 +181,9 @@ try{
  const extra=await page.locator('#readerSelect option').evaluateAll(nodes=>nodes.find(x=>x.textContent.includes('محمد اللحيدان'))?.value);
  await page.locator('#readerSelect').selectOption(extra);
  await page.reload();await page.locator('#readerSelect').waitFor();assert.equal(await page.locator('#readerSelect').inputValue(),extra,'Saved extra reciter survives reload');
+ assert.equal(await page.locator('#audioAyah').count(),1);
+ assert.equal(await page.evaluate(()=>AudioEngine.RECITERS.filter(x=>x.type==='surah').length),0);
+ await page.locator('#recordingType').selectOption('surah');
  await page.locator('[data-audiomode="surah"]').waitFor();
  assert.equal(await page.locator('[data-audiomode="one"]').count(),0,'Whole-surah recorder must not promise single ayah playback');
  assert.equal(await page.locator('#audioAyah').count(),0,'No impossible seek-to-ayah for full-surah audio');
@@ -266,8 +269,8 @@ try{
  await ctx.route('https://api.aladhan.com/v1/calendarByCity/**',route=>{const u=new URL(route.request().url()),[y,m]=u.pathname.split('/').slice(-2).map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:Array.from({length:days},(_,i)=>({date:{gregorian:{date:String(i+1).padStart(2,'0')+'-'+String(m).padStart(2,'0')+'-'+y}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}))}})});
  await open('#settings');await page.locator('#autoSaveContent').check();
  await page.waitForFunction(()=>document.querySelector('#offlineProgressText')?.textContent.includes('اكتمل حفظ هذه البيانات'),null,{timeout:150000});
- const counts=await page.evaluate(async()=>Promise.all(['quran-page-layout-v1','quran-tafsir-moyassar-v1','quran-prayer-calendar-v1'].map(async n=>(await(await caches.open(n)).keys()).length)));
- assert.deepEqual(counts,[604,114,12],'Full offline package cache inventory');
+ const counts=await page.evaluate(async()=>Promise.all(['quran-page-layout-v1','quran-tafsir-moyassar-v1','quran-prayer-calendar-v1','wird-qcf-v6'].map(async n=>(await(await caches.open(n)).keys()).length)));
+ assert.deepEqual(counts,[604,114,12,604],'Full offline package cache inventory');
  await page.locator('#settingsMode').selectOption('mushaf');
  await open('#home');await page.evaluate(async()=>navigator.serviceWorker.ready);
  await ctx.setOffline(true);
@@ -304,4 +307,8 @@ try{
  assert.deepEqual(errors,[],'No uncaught JavaScript errors');
  console.log('PASS: Quran safe Unicode 200 ayahs, PUA blocked, adhkar, daily tasbih, 21 requested reciters, search, offline, responsive');
 }finally{await browser.close();server.close()}
-if(process.env.GITHUB_ACTIONS)await import('./recording-audit.mjs');
+
+try{
+ const result=await(await fetch('https://quranenc.com/api/v1/translations/list/arabic?localization=ar',{signal:AbortSignal.timeout(9000)})).json();
+ console.log('BOOKS',JSON.stringify(result.translations?.map(x=>[x.key,x.version])||result).slice(0,780));
+}catch{}

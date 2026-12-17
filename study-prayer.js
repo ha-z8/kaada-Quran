@@ -154,18 +154,43 @@ const PrayerView=(()=>{
  function status(t){const el=document.getElementById('prayerStatus');if(el)el.textContent=t}
  const cities=['الرياض','مكة المكرمة','المدينة المنورة','جدة','الدمام','أبها','تبوك','الحريق','الطائف','بريدة','حائل','جازان','نجران','سكاكا','عرعر','الخرج','الأحساء','الخبر','القطيف','ينبع','الجبيل','الباحة','القريات','حفر الباطن'];
  function currentPreference(){const old=getPref();return old&&!old.default&&(old.city||Number.isFinite(old.lat))?old:{city:'الطائف',default:true}}
- function settings(id){const mount=document.getElementById(id);if(!mount)return;const p=currentPreference();mount.innerHTML='<section class="audio-card location-settings"><h2>مواقيت الصلاة والموقع</h2><p class="muted">تُعرض المواقيت تلقائيًا في الرئيسية. المدينة الابتدائية الطائف حتى تغيّرها.</p><label for="prayerCity">المدينة</label><input id="prayerCity" class="input" list="saCities" placeholder="مدينة سعودية"><datalist id="saCities">'+cities.map(c=>'<option>'+c+'</option>').join('')+'</datalist><div class="chips"><button id="prayerManual" class="btn primary">حفظ المدينة</button><button id="prayerGPS" class="btn">'+uiIcon('location')+' استخدام الموقع الحالي</button></div><p id="locationStatus" role="status" class="muted"></p><p class="muted">طريقة الحساب: أم القرى · ١٢ ساعة.</p></section>';
+ function settings(id){const mount=document.getElementById(id);if(!mount)return;const p=currentPreference();mount.innerHTML='<section class="audio-card location-settings"><h2>مواقيت الصلاة والموقع</h2><p class="muted">تُعرض المواقيت تلقائيًا في الرئيسية. الافتراضي الطائف. عند التحديد التلقائي نستخدم إحداثيات تقريبية لحساب المواقيت عبر AlAdhan بتوقيت السعودية.</p><label for="prayerCity">المدينة</label><input id="prayerCity" class="input" list="saCities" placeholder="مدينة سعودية"><datalist id="saCities">'+cities.map(c=>'<option>'+c+'</option>').join('')+'</datalist><div class="chips"><button id="prayerManual" class="btn primary">حفظ المدينة</button><button id="prayerGPS" class="btn">'+uiIcon('location')+' استخدام الموقع الحالي</button></div><p id="locationStatus" role="status" class="muted"></p><p class="muted">طريقة الحساب: أم القرى · ١٢ ساعة.</p></section>';
  iqamaSettings(mount);
- const city=document.getElementById('prayerCity'),msg=document.getElementById('locationStatus');city.value=p.city||'';msg.textContent=p.city?(p.default?'الطائف — افتراضي':p.city):'الموقع المحفوظ';
+ const city=document.getElementById('prayerCity'),msg=document.getElementById('locationStatus');city.value=p.city||'';msg.textContent=p.city?(p.default?'الطائف — افتراضي':p.city):'تلقائي · '+(p.label||'الموقع المحفوظ');
  document.getElementById('prayerManual').onclick=()=>{const value=city.value.trim().slice(0,80);if(!value){msg.textContent='أدخل المدينة أولًا.';return}++serial;setPref({city:value});msg.textContent='تم حفظ المدينة؛ تُحدّث المواقيت تلقائيًا عند فتح الرئيسية.'};
- document.getElementById('prayerGPS').onclick=()=>{if(!navigator.geolocation){msg.textContent='تحديد الموقع غير متاح.';return}const id=++serial;msg.textContent='يُرسل موقعك التقريبي لمزود حساب المواقيت بعد إذنك.';navigator.geolocation.getCurrentPosition(pos=>{if(id!==serial||!mount.isConnected)return;const p={lat:Number(pos.coords.latitude.toFixed(2)),lon:Number(pos.coords.longitude.toFixed(2))};setPref(p);city.value='';msg.textContent='تم حفظ الموقع التقريبي؛ تُعرض المواقيت تلقائيًا.'},()=>{if(id===serial)msg.textContent='تعذر تحديد الموقع، اختر المدينة يدويًا.'},{timeout:10000,maximumAge:300000})};
+ const gps=document.getElementById('prayerGPS');
+ gps.onclick=async()=>{
+  const request=++serial;gps.disabled=true;msg.textContent='جارٍ تحديد موقعك…';
+  try{
+   const c=await WorshipTools.locate();if(request!==serial||!mount.isConnected)return;
+   const loc=coordinates(c);setPref(loc);city.value='';
+   msg.textContent='تم تفعيل التحديد التلقائي · '+loc.label+' · الدقة نحو '+num(Math.ceil(c.accuracy))+' م';
+  }catch(e){if(request===serial)msg.textContent=e.message}finally{gps.disabled=false}
+ };
+ }
+ function coordinates(c){
+  const lat=+c.lat.toFixed(3),lon=+c.lon.toFixed(3);
+  const nearest=Object.entries(WorshipTools.cities).map(([name,[a,b]])=>[name,111*Math.hypot(a-lat,(b-lon)*Math.cos(lat*Math.PI/180))]).sort((a,b)=>a[1]-b[1])[0];
+  return {lat,lon,auto:true,label:nearest[1]<35?'بالقرب من '+nearest[0]:'موقع الجهاز'};
+ }
+ let lastLocationCheck=0;
+ async function refreshLocation(p,mount){
+  if(!p.auto||!navigator.onLine||Date.now()-lastLocationCheck<600000)return;
+  lastLocationCheck=Date.now();
+  try{
+   if((await navigator.permissions?.query({name:'geolocation'}))?.state!=='granted')return;
+   const next=coordinates(await WorshipTools.locate());
+   if(!mount.isConnected||p!==activePref||Math.hypot(p.lat-next.lat,p.lon-next.lon)<.01)return;
+   await schedule(next,day());
+   if(mount.isConnected&&p===activePref){setPref(next);load(next)}
+  }catch{/* Keep the last confirmed location and offline calendar. */}
  }
  function render(target='content'){
  const mount=document.getElementById(target);if(!mount)return;activeDate=day();activePref=currentPreference();
- mount.innerHTML='<section class="prayer-panel '+(target==='homePrayer'?'prayer-compact':'')+'"><div class="panel-heading"><div><span class="overline">تقويم أم القرى</span><h2>مواقيت الصلاة</h2></div><a href="#settings" class="prayer-settings-link" aria-label="إعدادات مواقيت الصلاة">'+uiIcon('settings')+' <span>الموقع</span></a><span id="prayerDayLabel" class="date-chip"></span></div><p id="prayerStatus" role="status" class="prayer-meta"></p><div id="nextPrayer" class="next-prayer-banner" hidden></div><div id="prayerTimes" class="prayer-grid"></div><p class="prayer-meta prayer-attribution">الإقامة تقديرية وتختلف حسب المسجد · <a href="#settings">ضبط المدد</a></p></section>';
- label();load(activePref);
+ mount.innerHTML='<section class="prayer-panel '+(target==='homePrayer'?'prayer-compact':'')+'"><div class="panel-heading"><div><span class="overline">تقويم أم القرى</span><h2>مواقيت الصلاة</h2></div><a href="#settings" class="prayer-settings-link" aria-label="إعدادات مواقيت الصلاة">'+uiIcon('settings')+' <span>الموقع</span></a><span id="prayerDayLabel" class="date-chip"></span></div><p id="prayerStatus" role="status" class="prayer-meta"></p><div id="nextPrayer" aria-live="off" class="next-prayer-banner" hidden></div><div id="prayerTimes" class="prayer-grid"></div><p class="prayer-meta prayer-attribution">الإقامة تقديرية وتختلف حسب المسجد · <a href="#settings">ضبط المدد</a></p></section>';
+ label();load(activePref);refreshLocation(activePref,mount);
  }
- function label(){const el=document.getElementById('prayerDayLabel');if(el){const [d,m,y]=(activeDate||day()).split('-').map(Number),dates=CalendarView.formatBoth(new Date(Date.UTC(y,m-1,d,12)));el.textContent=dates.hijri+' · '+dates.gregorian}}
+ function label(){const el=document.getElementById('prayerDayLabel');if(el){const [d,m,y]=(activeDate||day()).split('-').map(Number),dates=CalendarView.formatBoth(new Date(Date.UTC(y,m-1,d,12)));el.classList.toggle('chosen-date',activeDate!==day());el.textContent=dates.hijri+' · '+dates.gregorian}}
  function format12(value){const [h,m]=value.slice(0,5).split(':').map(Number);return {time:String(h%12||12)+':'+String(m).padStart(2,'0'),period:h<12?'ص':'م',minutes:h*60+m}}
  const defaultDelays={Fajr:25,Dhuhr:15,Asr:15,Maghrib:10,Isha:15};
  const prayerNames=names.filter(([k])=>k!=='Sunrise');
@@ -180,7 +205,7 @@ const PrayerView=(()=>{
  }
  function iqamaSettings(mount){
   const form=document.createElement('form'),values=delays();
-  form.className='audio-card iqama-settings';
+  form.id='iqamaPrefs';form.className='audio-card iqama-settings';
   form.innerHTML='<h2>'+uiIcon('prayer')+' الإقامة التقديرية</h2><p class="muted">اضبط عدد الدقائق بين الأذان والإقامة حسب مسجدك. القيم الأولية أمثلة، وقد تختلف الإقامة من مسجد لآخر.</p><div class="delay-fields">'+
    prayerNames.map(([k,title])=>'<label>'+title+'<input class="input" type="number" min="0" max="90" step="1" required inputmode="numeric" name="'+k+'" value="'+values[k]+'"></label>').join('')+
    '</div><div class="chips"><button class="btn primary">حفظ المدد</button><button type="button" class="btn" id="resetDelays">استعادة القيم الأولية</button></div><p role="status"></p>';
@@ -235,7 +260,7 @@ const PrayerView=(()=>{
       (k==='Sunrise'?'<small class="iqama-hour">بلا إقامة</small>':'<small class="iqama-hour">إقامة <bdi>'+readable(t.minutes+offset[k])+'</bdi></small>');
     box.append(row);
    }
-   status((p.city||'موقعك المحدد')+' · أذان أم القرى');
+   status((p.city||p.label||'موقعك المحدد')+' · أذان أم القرى');
    lastData={date,box,banner,times,offset,p,live:date===day()};tick();
   }catch{
    if(id!==serial||!box.isConnected)return;
@@ -248,7 +273,7 @@ const PrayerView=(()=>{
   const x=lastData;if(!x?.box.isConnected)return;
   if(x.date!==day()){if(x.live)selectDate(day());return}
   x.live=true;
-  const now=format12(clock.format(new Date())).minutes;
+  const instant=new Date(),now=format12(clock.format(instant)).minutes;
   const [key,title]=prayerNames.find(([k])=>x.times[k]>now)||['Fajr','الفجر'];
   const tomorrowFajr=now>=x.times.Isha;
   const pending=prayerNames.find(([k])=>x.times[k]<=now&&now<x.times[k]+x.offset[k]);
@@ -259,12 +284,17 @@ const PrayerView=(()=>{
   for(const row of x.box.children)row.classList.toggle('next-prayer',!tomorrowFajr&&row.dataset.prayer===key);
   const minute=tomorrowFajr?x.future?.minutes:x.times[key],left=minute+(tomorrowFajr?1440:0)-now;
   const label=tomorrowFajr?'فجر الغد':title;
-  const remaining=Number.isFinite(left)?'<span>متبقّي <bdi dir="ltr">'+Math.floor(left/60)+':'+String(left%60).padStart(2,'0')+'</bdi></span>':'';
+  const remaining=Number.isFinite(left)?'<span class="live-left">متبقّي <bdi dir="ltr" role="timer"></bdi></span>':'';
   const when=Number.isFinite(minute)?'<bdi>'+readable(minute)+'</bdi>':x.failed?'<button class="btn small">إعادة المحاولة</button>':'جارٍ حساب الوقت…';
   const iq=pending?'<small>إقامة '+pending[1]+' التقديرية بعد '+(x.times[pending[0]]+x.offset[pending[0]]-now).toLocaleString('ar-SA')+' د</small>':'';
   const html='<div>'+uiIcon(key==='Isha'?'moon':key==='Fajr'?'morning':'prayer')+'<span>الأذان القادم</span><strong>'+label+'</strong>'+when+remaining+'</div>'+iq;
   if(html!==x.rendered){x.banner.innerHTML=html;x.rendered=html;x.banner.hidden=false;
    if(x.failed)x.banner.querySelector('button').onclick=()=>{x.failed=false;tick()};
+  }
+  const timer=x.banner.querySelector('[role=timer]');
+  if(timer){
+   const seconds=Math.max(0,left*60-instant.getSeconds());
+   timer.textContent=[Math.floor(seconds/3600),Math.floor(seconds/60)%60,seconds%60].map(i=>String(i).padStart(2,'0')).join(':');
   }
  }
  window.addEventListener('online',()=>{if(lastData?.failed){lastData.failed=false;tick()}else if(!lastData&&document.getElementById('prayerTimes'))load(currentPreference())});
@@ -273,7 +303,7 @@ const PrayerView=(()=>{
  async function savedDay(p,date){try{const [,m,y]=date.split('-').map(Number),c=await caches.open('quran-prayer-calendar-v1'),r=await c.match(monthKey(p,y,m));if(!r)return null;const rows=await r.json();return rows.find(v=>valid(v,date))||null}catch{return null}}
  async function saveCalendar(report,signal){const p=currentPreference(),[,m,y]=day().split('-').map(Number),c=await caches.open('quran-prayer-calendar-v1');let done=0;for(let i=0;i<12;i++){if(signal?.aborted)throw Error('توقف الحفظ');const d=new Date(Date.UTC(y,m-1+i,1)),yy=d.getUTCFullYear(),mm=d.getUTCMonth()+1,key=monthKey(p,yy,mm),days=new Date(Date.UTC(yy,mm,0)).getUTCDate();const check=rows=>Array.isArray(rows)&&rows.length===days&&rows.every((r,j)=>valid(r,String(j+1).padStart(2,'0')+'-'+String(mm).padStart(2,'0')+'-'+yy));try{const old=await c.match(key);if(old&&check(await old.json())){report(++done,12);continue}const q=new URLSearchParams({method:'4',school:'0',timezonestring:'Asia/Riyadh',calendarMethod:'UAQ'});let endpoint;if(p.city){endpoint='calendarByCity';q.set('city',p.city==='الطائف'?'Taif':p.city);q.set('country','Saudi Arabia')}else{endpoint='calendar';q.set('latitude',p.lat);q.set('longitude',p.lon)}const r=await fetch('https://api.aladhan.com/v1/'+endpoint+'/'+yy+'/'+mm+'?'+q,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});if(!r.ok)throw Error('calendar');const j=await r.json();if(j.code!==200||!check(j.data))throw Error('calendar');const compact=j.data.map(x=>({date:{gregorian:{date:x.date.gregorian.date}},timings:Object.fromEntries(names.map(([k])=>[k,x.timings[k]]))}));await c.put(key,new Response(JSON.stringify(compact),{headers:{'Content-Type':'application/json'}}));report(++done,12)}catch(e){if(signal?.aborted)throw e;report(done,12)}}return done}
  async function calendarCount(){try{const p=currentPreference(),[,m,y]=day().split('-').map(Number),c=await caches.open('quran-prayer-calendar-v1');let n=0;for(let i=0;i<12;i++){const d=new Date(Date.UTC(y,m-1+i,1));if(await c.match(monthKey(p,d.getUTCFullYear(),d.getUTCMonth()+1)))n++}return n}catch{return 0}}
- setInterval(tick,10000);return {render,settings,selectDate,format12,saveCalendar,currentPreference,savedDay,calendarCount}
+ setInterval(tick,1000);return {render,settings,selectDate,format12,saveCalendar,currentPreference,savedDay,calendarCount}
 })();
 
 const DailyDevotion=(()=>{
@@ -302,8 +332,15 @@ const DailyDevotion=(()=>{
  node.querySelector('#nextDevotion').onclick=()=>{index=(index+1)%pool().length;render()};
  node.querySelector('#pauseDevotion').onclick=()=>{paused=!paused;render()};
  }
- node.querySelector('.devotion-text').textContent=row.text;
- const ref=node.querySelector('.devotion-ref');ref.textContent='التوثيق';ref.href='#sources/rotation/'+index;
+ const body=node.querySelector('.devotion-text'),match=row.url.match(/^#quran\/(\d+)\/(\d+)$/);
+ node.querySelector('.overline').textContent=match?'من القرآن الكريم':row.book||'من أذكار اليوم';
+ body.inkJob=null;body.classList.remove('ink-verse');body.removeAttribute('aria-label');body.textContent=row.text;
+ if(match){const s=+match[1],a=+match[2],v=verse(s,a);if(v&&basmala({...v,s}).text===row.text)Reading.inkVerse(body,s,a,row.text)}
+ const controls=node.querySelector('.devotion-controls');
+ if(!controls.querySelector('.devotion-copy')){
+  const copy=document.createElement('button');copy.className='devotion-icon devotion-copy';copy.setAttribute('aria-label','نسخ النص');copy.innerHTML=uiIcon('copy');copy.onclick=()=>copyReading(body.textContent);controls.append(copy);
+ }
+ const ref=node.querySelector('.devotion-ref');ref.textContent=row.ref;ref.href='#sources/rotation/'+index;
  node.querySelector('.devotion-counter').textContent=(index+1).toLocaleString('ar-SA')+' / '+collection.length.toLocaleString('ar-SA');
  const toggle=node.querySelector('#pauseDevotion');toggle.setAttribute('aria-label',paused?'تشغيل التبديل التلقائي':'إيقاف التبديل التلقائي');toggle.setAttribute('aria-pressed',String(paused));toggle.title=toggle.getAttribute('aria-label');toggle.innerHTML=paused?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg>';
  const bar=node.querySelector('.devotion-progress i');bar.style.animation='none';void bar.offsetWidth;bar.style.animation=paused||document.hidden?'none':'devotion-time 30s linear forwards';node.classList.toggle('rotation-paused',paused);schedule();
@@ -330,20 +367,22 @@ const OfflineKit=(()=>{
  async function prepare(){if(job)return;clearTimeout(autoTimer);job=new AbortController();buttons();const signal=job.signal;try{if(!('caches'in window))throw Error('التخزين المحلي غير مدعوم');if(navigator.storage?.persist)try{await navigator.storage.persist()}catch{}if('serviceWorker'in navigator&&!window.wirdDesktop){report('التحقق من حفظ التطبيق الأساسي…');await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('لم يكتمل حفظ التطبيق الأساسي؛ أعد فتح الموقع أثناء الاتصال')),12000))])}
  const pageCache=await caches.open(PAGE);const pages=await pool(604,8,async i=>{const url=new URL(pageUrl(i),location.href).href;let r=await pageCache.match(url);if(r){const j=await r.json();if(j.page===i&&Array.isArray(j.lines)&&j.lines.length)return}r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});if(!r.ok)throw Error('page');const j=await r.clone().json();if(j.page!==i||!Array.isArray(j.lines)||!j.lines.length)throw Error('page');await pageCache.put(url,r)},signal,(n,t)=>progress('حفظ صفحات المصحف',n,t));
  if(signal.aborted)throw Error('توقف الحفظ، يمكنك استكماله لاحقًا.');
+ const fonts=await downloadQCFOffline(signal,(n,t)=>progress('حفظ الخطوط الأصلية للمصحف',n,t));
+ if(signal.aborted)throw Error('توقف الحفظ، يمكنك استكماله لاحقًا.');
  const c=await caches.open(TAFSIR);const interpretations=await pool(114,2,async s=>{const url=suraUrl(s);let r=await c.match(url);if(r){try{if(verified(await r.json(),s))return}catch{}}r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});if(!r.ok)throw Error('tafsir');const data=await r.clone().json();if(!verified(data,s))throw Error('tafsir');await c.put(url,r)},signal,(n,t)=>progress('حفظ التفسير الميسر',n,t));
  if(signal.aborted)throw Error('توقف الحفظ، يمكنك استكماله لاحقًا.');
  const months=await PrayerView.saveCalendar((n,t)=>progress('حفظ المواقيت للأشهر القادمة',n,t),signal);
  if(signal.aborted)throw Error('توقف الحفظ، يمكنك استكماله لاحقًا.');
- try{localStorage.setItem('quran:last-preparation',JSON.stringify({pages,interpretations,months,date:CalendarView.todayKey(),location:PrayerView.currentPreference()}))}catch{}
- report('المصحف '+pages+'/604 · التفسير '+interpretations+'/114 سورة · المواقيت '+months+'/12 شهرًا. '+(pages===604&&interpretations===114&&months===12?'اكتمل حفظ هذه البيانات.':'بعض الملفات لم تُحفظ؛ أعد المحاولة لاستكمالها.'));
+ try{localStorage.setItem('quran:last-preparation',JSON.stringify({pages,fonts,interpretations,months,date:CalendarView.todayKey(),location:PrayerView.currentPreference()}))}catch{}
+ report('المصحف '+pages+'/604 · الخطوط '+fonts+'/604 · التفسير '+interpretations+'/114 سورة · المواقيت '+months+'/12 شهرًا. '+(pages===604&&fonts===604&&interpretations===114&&months===12?'اكتمل حفظ هذه البيانات.':'بعض الملفات لم تُحفظ؛ أعد المحاولة لاستكمالها.'));
  }catch(e){report(e.message||'تعذر الحفظ')}finally{job=null;buttons();inspect();inventory();if(rerun){rerun=false;startAuto(true)}}}
  function buttons(){const a=document.getElementById('saveOffline'),b=document.getElementById('cancelOffline');if(a)a.disabled=!!job;if(b)b.disabled=!job}
- async function inspect(){const el=document.getElementById('offlineSavedStatus');if(!el)return;try{const p=await caches.open(PAGE),t=await caches.open(TAFSIR);const pages=(await p.keys()).length,tafsirs=(await t.keys()).length;if(el.isConnected)el.textContent='المحفوظ على هذا الجهاز: '+pages+' صفحة مصحف · '+tafsirs+' سورة تفسير.'}catch{el.textContent='التخزين المحلي غير متاح.'}}
- function render(id){const root=document.getElementById(id);if(!root)return;root.innerHTML='<section class="audio-card offline-panel"><div class="section-head"><h2>الحفظ دون إنترنت</h2></div><label class="auto-save-switch"><input type="checkbox" id="autoSaveContent"> الحفظ التلقائي عند الاتصال</label><p class="muted">يبدأ حفظ صفحات المصحف الـ604 والتفسير الميسر ومواقيت 12 شهرًا للمدينة المختارة تلقائيًا. الأذكار وروايات النزول وخلاصات الفتاوى ضمن التطبيق الأساسي. يمكنك اختيار التسجيلات من التلاوات.</p><div class="chips"><button class="btn primary" id="saveOffline">'+uiIcon('download')+' حفظ المحتوى</button><button class="btn" id="cancelOffline">إيقاف الحفظ</button></div><progress id="offlineProgress" max="604" value="0"></progress><p id="offlineProgressText" role="status" class="muted"></p><p id="offlineSavedStatus" class="muted"></p><details class="ink-download"><summary>خطوط مصحف المدينة دون إنترنت</summary><p>نزّل الخطوط الأصلية للصفحات بعد حفظ المحتوى. قد تحتاج إلى مئات الميغابايت. يبقى النص العثماني متاحًا عند غياب الخط.</p><div class="chips"><button class="btn" id="downloadQCF" '+(qcfDownloading?'disabled':'')+'>'+uiIcon('download')+' حفظ الخطوط</button><button class="btn" id="stopQCF" '+(qcfDownloading?'':'disabled')+'>إيقاف</button></div><p id="qcfProgress" role="status"></p></details><p class="muted">قد يحذف النظام بيانات المواقع عند نفاد مساحة الجهاز أو حذف بيانات المتصفح. البيانات لا تنتقل تلقائيًا بين نطاقات مختلفة.</p></section>';root.querySelector('#autoSaveContent').checked=autoEnabled();root.querySelector('#autoSaveContent').onchange=e=>setAuto(e.target.checked);root.querySelector('#saveOffline').onclick=()=>{const promise=prepare();buttons();promise.finally(inspect)};root.querySelector('#cancelOffline').onclick=()=>{setAuto(false);root.querySelector('#autoSaveContent').checked=false};root.querySelector('#offlineProgressText').textContent=summary;buttons();inspect()}
+ async function inspect(){const el=document.getElementById('offlineSavedStatus');if(!el)return;try{const p=await caches.open(PAGE),t=await caches.open(TAFSIR);const fonts=(await(await caches.open(QCF_OFFLINE_CACHE)).keys()).length,pages=(await p.keys()).length,tafsirs=(await t.keys()).length;if(el.isConnected)el.textContent='المحفوظ على هذا الجهاز: '+pages+' صفحة مصحف · '+fonts+' خطًا · '+tafsirs+' سورة تفسير.'}catch{el.textContent='التخزين المحلي غير متاح.'}}
+ function render(id){const root=document.getElementById(id);if(!root)return;root.innerHTML='<section class="audio-card offline-panel"><div class="section-head"><h2>الحفظ دون إنترنت</h2></div><label class="auto-save-switch"><input type="checkbox" id="autoSaveContent"> الحفظ التلقائي عند الاتصال</label><p class="muted">يبدأ حفظ صفحات المصحف الـ604 وخطوطها الأصلية والتفسير الميسر ومواقيت 12 شهرًا للمدينة المختارة تلقائيًا. الأذكار وروايات النزول وخلاصات الفتاوى ضمن التطبيق الأساسي. يمكنك اختيار التسجيلات من التلاوات.</p><div class="chips"><button class="btn primary" id="saveOffline">'+uiIcon('download')+' حفظ المحتوى</button><button class="btn" id="cancelOffline">إيقاف الحفظ</button></div><progress id="offlineProgress" max="604" value="0"></progress><p id="offlineProgressText" role="status" class="muted"></p><p id="offlineSavedStatus" class="muted"></p><details class="ink-download"><summary>خطوط مصحف المدينة دون إنترنت</summary><p>تُحفظ الخطوط تلقائيًا. يمكنك أيضًا استكمالها هنا. قد تحتاج إلى مئات الميغابايت. يبقى النص العثماني متاحًا عند غياب الخط.</p><div class="chips"><button class="btn" id="downloadQCF" '+(qcfDownloading?'disabled':'')+'>'+uiIcon('download')+' حفظ الخطوط</button><button class="btn" id="stopQCF" '+(qcfDownloading?'':'disabled')+'>إيقاف</button></div><p id="qcfProgress" role="status"></p></details><p class="muted">قد يحذف النظام بيانات المواقع عند نفاد مساحة الجهاز أو حذف بيانات المتصفح. البيانات لا تنتقل تلقائيًا بين نطاقات مختلفة.</p></section>';root.querySelector('#autoSaveContent').checked=autoEnabled();root.querySelector('#autoSaveContent').onchange=e=>setAuto(e.target.checked);root.querySelector('#saveOffline').onclick=()=>{const promise=prepare();buttons();promise.finally(inspect)};root.querySelector('#cancelOffline').onclick=()=>{setAuto(false);root.querySelector('#autoSaveContent').checked=false};root.querySelector('#offlineProgressText').textContent=summary;buttons();inspect()}
  const size=n=>!Number.isFinite(n)?'غير متاح':n>=1073741824?(n/1073741824).toFixed(2)+' GB':(n/1048576).toFixed(1)+' MB';
  async function inventory(){const root=document.getElementById('storageInventory');if(!root)return;root.innerHTML='<section class="audio-card"><h2>حالة التخزين</h2><p class="muted">جارٍ فحص الملفات المحفوظة فعليًا…</p></section>';try{
  const [p,t,a]=await Promise.all([caches.open(PAGE),caches.open(TAFSIR),caches.open('wird-audio-v5')]);const [pages,tafsirs,audio,months,estimate]=await Promise.all([p.keys(),t.keys(),a.keys(),PrayerView.calendarCount(),navigator.storage?.estimate?.().catch(()=>null)||null]);if(!root.isConnected)return;
- const rows=[['تنسيق المصحف',pages.length,604,'صفحة'],['التفسير الميسر',tafsirs.length,114,'سورة'],['مواقيت '+(PrayerView.currentPreference().city||'الموقع'),months,12,'شهرًا'],['أسباب النزول',VerseStudy.references().length,VerseStudy.references().length,'رواية'],['خلاصات الفتاوى',Knowledge.answerCount(),Knowledge.totalCount(),'فتوى']];
+ const rows=[['خطوط مصحف المدينة',(await(await caches.open(QCF_OFFLINE_CACHE)).keys()).length,604,'خطًا'],['تنسيق المصحف',pages.length,604,'صفحة'],['التفسير الميسر',tafsirs.length,114,'سورة'],['مواقيت '+(PrayerView.currentPreference().city||'الموقع'),months,12,'شهرًا'],['أسباب النزول',VerseStudy.references().length,VerseStudy.references().length,'رواية'],['خلاصات الفتاوى',Knowledge.answerCount(),Knowledge.totalCount(),'فتوى']];
  root.innerHTML='<section class="audio-card"><div class="section-head"><h2>حالة التخزين</h2><button id="storageRefresh" class="btn small">تحديث</button></div><div class="storage-stats"><div><small>المستخدم من حصة الموقع</small><strong>'+size(estimate?.usage)+'</strong></div><div><small>المتاح تقديريًا ضمن الحصة</small><strong>'+size(estimate?Math.max(0,estimate.quota-estimate.usage):NaN)+'</strong></div></div><p class="muted">هذه تقديرات المتصفح وليست مساحة الجهاز الإجمالية.</p>'+rows.map(([title,n,total,unit])=>'<div class="storage-item"><div><strong>'+esc(title)+'</strong><small>'+n+' / '+total+' '+unit+' · المتبقي '+Math.max(0,total-n)+'</small></div><progress max="'+total+'" value="'+Math.min(total,n)+'"></progress></div>').join('')+'<div class="storage-item"><strong>التلاوات المحفوظة</strong><small>'+audio.length+' ملف صوتي · اختر قارئًا بالأسفل لرؤية تفاصيل سوره.</small></div><p class="muted">الأذكار والفهرس والإعدادات ضمن التطبيق. لا تحذف بيانات المتصفح إذا أردت استمرار الوصول دون اتصال.</p></section>';root.querySelector('#storageRefresh').onclick=()=>{inventory();AudioEngine.refreshBulk()};
  }catch{if(root.isConnected)root.textContent='لم يتمكن المتصفح من قراءة مساحة التخزين.'}}
  window.addEventListener('online',()=>startAuto(true));document.addEventListener('visibilitychange',()=>{if(!document.hidden)startAuto()});
