@@ -143,3 +143,16 @@ body{font-size:15px} .app{min-height:100dvh}.topbar{max-width:1060px;padding:18p
 .fatwa-answer .btn{min-height:40px}
 .fatwa-card:has([open]){border-color:var(--green)}
 @media(min-width:850px){.fatwa-card:has([open]){grid-column:1/-1}.fatwa-answer p{max-width:74ch}}
+
+.verse-open{overflow:hidden}
+.drawer{overscroll-behavior:contain;scroll-padding-block:78px 14px}
+.reading-actions{flex-wrap:wrap}
+.reading-actions strong{flex:1 1 155px}
+.reading-scale{display:flex;align-items:center;gap:5px}
+.reading-scale .btn{min-width:40px;min-height:40px;padding:5px 8px;font-size:16px}
+.reading-body,.fatwa-answer p{font-size:var(--study-size,18px)}
+.knowledge-filters+.reading-scale{float:left;margin-block:4px}
+#fatwaCount{display:flex;align-items:center;min-height:48px}
+.ink-download{border-top:1px solid var(--line);padding-block:12px}
+.ink-download summary{cursor:pointer;font-weight:600;color:var(--green)}
+.calendar-selection:not(:has([data-cal-today])){display:none}

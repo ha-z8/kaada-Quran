@@ -6,6 +6,13 @@ self.addEventListener('activate',event=>{event.waitUntil((async()=>{const keys=a
 self.addEventListener('fetch',event=>{const request=event.request,url=new URL(request.url);if(request.method!=='GET'||url.origin!==location.origin)return;event.respondWith((async()=>{const cache=await caches.open(VERSION),cached=await cache.match(request);
  if(request.mode==='navigate'){const shell=cached||await cache.match('./index.html');if(self.navigator.onLine===false&&shell)return shell;try{const response=await fetch(request,{cache:'no-store'});if(response.ok){const html=await response.clone().text();if(html.includes('v5.js?v=23.0'))await cache.put(request,response.clone());return response}return shell||response}catch{return shell||Response.error()}}
  if(cached)return cached;
+ if(/\/fonts\/qcf\/QCF2\d{3}\.ttf$/.test(url.pathname)){
+  const fonts=await caches.open('wird-qcf-v6'),saved=await fonts.match(request);
+  if(saved)return saved;
+  const response=await fetch(request);
+  if(response.ok&&/(font|octet-stream|truetype)/i.test(response.headers.get('content-type')))try{await fonts.put(request,response.clone())}catch{}
+  return response;
+ }
  if(/\/data\/mushaf\/pages\/page-\d{3}\.json$/.test(url.pathname)){const saved=await (await caches.open('quran-page-layout-v1')).match(request);if(saved)return saved;}
- try{const response=await fetch(request);if(response.ok)await cache.put(request,response.clone());return response}catch{return Response.error()}
+ try{const response=await fetch(request);if(response.ok)try{const target=/\/data\/mushaf\/pages\//.test(url.pathname)?await caches.open('quran-page-layout-v1'):cache;await target.put(request,response.clone())}catch{}return response}catch{return Response.error()}
 })())});

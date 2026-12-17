@@ -96,6 +96,13 @@ try{
  assert.equal(await page.evaluate(()=>W.state.selected?.a),255,'Selected verse must be 255');
  await page.locator('#studyTafsir').click();
  await page.locator('#studyPanel').filter({hasText:'TEST FIXTURE ONLY'}).waitFor();
+ await ctx.grantPermissions(['clipboard-read','clipboard-write'],{origin:BASE});
+ await page.locator('#studyPanel .reading-actions > button').click();
+ await page.waitForFunction(async()=> (await navigator.clipboard.readText()).includes('TEST FIXTURE ONLY'));
+ const copied=await page.evaluate(()=>navigator.clipboard.readText());
+ assert.match(copied,/البقرة/);assert.match(copied,/٢٥٥/);assert.match(copied,/التفسير الميسّر/);
+ await page.locator('#studyPanel [aria-label="تكبير الشرح"]').click();
+ assert.equal(await page.locator('#studyPanel .reading-body').evaluate(el=>getComputedStyle(el).fontSize),'20px');
  assert.equal(tafsirRequests,1,'Tafsir fetched for selected verse');
  await page.locator('#studyAsbab').click();
  assert.match(await page.locator('#studyPanel').innerText(),/لم تُضف رواية موثقة/);
@@ -268,6 +275,10 @@ try{
  await page.locator('.home-layout').waitFor({timeout:15000});await open('#library');await page.locator('.surah-card').first().waitFor();
  await open('#quran/114/1');await page.locator('.quran-text[data-line-layout="source-aligned"]').waitFor();assert.ok(await page.locator('.printed-line').count()>0,'Previously unvisited page uses saved line data');
  await page.locator('#ayah-114-1').click();await page.locator('#studyTafsir').click();await page.waitForFunction(()=>document.querySelector('#studyPanel')?.textContent.includes('TEST FIXTURE ONLY 114:1'));await page.locator('#drawerClose').click();
+ await open('#library');await page.locator('.reasons-index summary').click();
+ await page.locator('.reason-link').filter({hasText:'المسد'}).click();
+ await page.locator('#studyPanel .reading-ref').filter({hasText:'4971'}).waitFor();
+ await page.locator('#drawerClose').click();
  const futureSaved=await page.evaluate(async()=>{const [d,m,y]=CalendarView.todayKey().split('-').map(Number),n=new Date(Date.UTC(y,m,1)),key='01-'+String(n.getUTCMonth()+1).padStart(2,'0')+'-'+n.getUTCFullYear();return Boolean(await PrayerView.savedDay(PrayerView.currentPreference(),key))});assert.equal(futureSaved,true,'Next month prayer schedule available offline');
  await open('#quran/3/1');
  await page.locator('#modeSelect').waitFor();
@@ -282,6 +293,9 @@ try{
 
  for(const width of [320,375,390,430,768,1280]){
   await page.setViewportSize({width,height:840});
+  await open('#page/531');
+  await page.locator('.madinah-ink .printed-surah').waitFor();
+  assert.ok(await page.locator('.printed-line').evaluateAll(ls=>ls.every(l=>l.scrollWidth<=l.clientWidth+2)),'Fitted calligraphy at width '+width);
   await open('#home');
   const layout=await page.evaluate(()=>({full:document.documentElement.scrollWidth,inner:document.documentElement.clientWidth}));
   assert.ok(layout.full<=layout.inner+3,'Global horizontal overflow at width '+width);

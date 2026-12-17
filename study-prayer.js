@@ -10,6 +10,26 @@ async function copyReading(text){
   finally{field.remove()}
  }
 }
+function readingSizeControl(){
+ const control=document.createElement('div');
+ control.className='reading-scale';
+ const size=()=>Number(document.documentElement.style.getPropertyValue('--study-size').replace('px',''))||18;
+ for(const delta of [-2,2]){
+  const b=document.createElement('button');b.className='btn small';
+  b.textContent=delta>0?'أ+':'أ−';b.setAttribute('aria-label',delta>0?'تكبير الشرح':'تصغير الشرح');
+  b.onclick=()=>{
+   const n=Math.max(16,Math.min(28,size()+delta));
+   document.documentElement.style.setProperty('--study-size',n+'px');
+   try{localStorage.setItem('wird:reading-size',String(n))}catch{}
+  };
+  control.append(b);
+ }
+ return control;
+}
+try{
+ const value=Number(localStorage.getItem('wird:reading-size'));
+ if(value>=16&&value<=28)document.documentElement.style.setProperty('--study-size',value+'px');
+}catch{}
 const VerseStudy=(()=>{
  // Surah, first and last verse of the passage, Bukhari number, editorial account.
  // A report for a passage is not a separate occasion for each verse.
@@ -72,7 +92,7 @@ const VerseStudy=(()=>{
   copy.innerHTML=uiIcon('copy')+' نسخ';
   const verse=document.getElementById('drawerTitle').textContent;
   copy.onclick=()=>copyReading([verse,title,body,notes,ref].filter(Boolean).join('\n\n'));
-  header.append(element('strong',title),copy);
+  header.append(element('strong',title),readingSizeControl(),copy);
   root.replaceChildren(header,element('p',body,'reading-body'));
   if(notes)root.append(element('p',notes,'reading-note'));
   root.append(source);
@@ -210,7 +230,7 @@ const PrayerView=(()=>{
    for(const [k,title] of names){
     const t=format12(data.timings[k]);times[k]=t.minutes;
     const row=document.createElement('div');row.className='prayer-row';row.dataset.prayer=k;
-    const icon=({Fajr:'morning',Sunrise:'sun',Dhuhr:'sun',Asr:'sun',Maghrib:'evening',Isha:'moon'})[k];
+    const icon=({Fajr:'dawn',Sunrise:'sunrise',Dhuhr:'sun',Asr:'afternoon',Maghrib:'evening',Isha:'moon'})[k];
     row.innerHTML='<span>'+uiIcon(icon)+title+'</span><div class="prayer-hour" aria-label="'+(k==='Sunrise'?title:'الأذان')+' '+readable(t.minutes)+'"><strong dir="ltr">'+t.time+'</strong><small>'+t.period+'</small></div>'+
       (k==='Sunrise'?'<small class="iqama-hour">بلا إقامة</small>':'<small class="iqama-hour">إقامة <bdi>'+readable(t.minutes+offset[k])+'</bdi></small>');
     box.append(row);
@@ -310,7 +330,7 @@ const OfflineKit=(()=>{
  async function prepare(){if(job)return;clearTimeout(autoTimer);job=new AbortController();buttons();const signal=job.signal;try{if(!('caches'in window))throw Error('التخزين المحلي غير مدعوم');if(navigator.storage?.persist)try{await navigator.storage.persist()}catch{}if('serviceWorker'in navigator&&!window.wirdDesktop){report('التحقق من حفظ التطبيق الأساسي…');await Promise.race([navigator.serviceWorker.ready,new Promise((_,reject)=>setTimeout(()=>reject(Error('لم يكتمل حفظ التطبيق الأساسي؛ أعد فتح الموقع أثناء الاتصال')),12000))])}
  const pageCache=await caches.open(PAGE);const pages=await pool(604,8,async i=>{const url=new URL(pageUrl(i),location.href).href;let r=await pageCache.match(url);if(r){const j=await r.json();if(j.page===i&&Array.isArray(j.lines)&&j.lines.length)return}r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});if(!r.ok)throw Error('page');const j=await r.clone().json();if(j.page!==i||!Array.isArray(j.lines)||!j.lines.length)throw Error('page');await pageCache.put(url,r)},signal,(n,t)=>progress('حفظ صفحات المصحف',n,t));
  if(signal.aborted)throw Error('توقف الحفظ، يمكنك استكماله لاحقًا.');
- const c=await caches.open(TAFSIR);const interpretations=await pool(114,2,async s=>{const url=suraUrl(s);let r=await c.match(url);if(r&&verified(await r.json(),s))return;r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});if(!r.ok)throw Error('tafsir');const data=await r.clone().json();if(!verified(data,s))throw Error('tafsir');await c.put(url,r)},signal,(n,t)=>progress('حفظ التفسير الميسر',n,t));
+ const c=await caches.open(TAFSIR);const interpretations=await pool(114,2,async s=>{const url=suraUrl(s);let r=await c.match(url);if(r){try{if(verified(await r.json(),s))return}catch{}}r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(15000)])});if(!r.ok)throw Error('tafsir');const data=await r.clone().json();if(!verified(data,s))throw Error('tafsir');await c.put(url,r)},signal,(n,t)=>progress('حفظ التفسير الميسر',n,t));
  if(signal.aborted)throw Error('توقف الحفظ، يمكنك استكماله لاحقًا.');
  const months=await PrayerView.saveCalendar((n,t)=>progress('حفظ المواقيت للأشهر القادمة',n,t),signal);
  if(signal.aborted)throw Error('توقف الحفظ، يمكنك استكماله لاحقًا.');
@@ -319,11 +339,11 @@ const OfflineKit=(()=>{
  }catch(e){report(e.message||'تعذر الحفظ')}finally{job=null;buttons();inspect();inventory();if(rerun){rerun=false;startAuto(true)}}}
  function buttons(){const a=document.getElementById('saveOffline'),b=document.getElementById('cancelOffline');if(a)a.disabled=!!job;if(b)b.disabled=!job}
  async function inspect(){const el=document.getElementById('offlineSavedStatus');if(!el)return;try{const p=await caches.open(PAGE),t=await caches.open(TAFSIR);const pages=(await p.keys()).length,tafsirs=(await t.keys()).length;if(el.isConnected)el.textContent='المحفوظ على هذا الجهاز: '+pages+' صفحة مصحف · '+tafsirs+' سورة تفسير.'}catch{el.textContent='التخزين المحلي غير متاح.'}}
- function render(id){const root=document.getElementById(id);if(!root)return;root.innerHTML='<section class="audio-card offline-panel"><div class="section-head"><h2>الحفظ دون إنترنت</h2></div><label class="auto-save-switch"><input type="checkbox" id="autoSaveContent"> الحفظ التلقائي عند الاتصال</label><p class="muted">يبدأ حفظ صفحات المصحف الـ604 والتفسير الميسر ومواقيت 12 شهرًا للمدينة المختارة تلقائيًا. الأذكار وفهرس الفتاوى والإعدادات ضمن التطبيق الأساسي. نزّل التسجيلات التي تريدها من التلاوات. خلاصات الفتاوى المتاحة ضمن الموقع محفوظة، أما النص الأصلي الخارجي فيحتاج إلى الإنترنت.</p><div class="chips"><button class="btn primary" id="saveOffline">'+uiIcon('download')+' حفظ المحتوى</button><button class="btn" id="cancelOffline">إيقاف الحفظ</button></div><progress id="offlineProgress" max="604" value="0"></progress><p id="offlineProgressText" role="status" class="muted"></p><p id="offlineSavedStatus" class="muted"></p><p class="muted">قد يحذف النظام بيانات المواقع عند نفاد مساحة الجهاز أو حذف بيانات المتصفح. البيانات لا تنتقل تلقائيًا بين نطاقات مختلفة.</p></section>';root.querySelector('#autoSaveContent').checked=autoEnabled();root.querySelector('#autoSaveContent').onchange=e=>setAuto(e.target.checked);root.querySelector('#saveOffline').onclick=()=>{const promise=prepare();buttons();promise.finally(inspect)};root.querySelector('#cancelOffline').onclick=()=>{setAuto(false);root.querySelector('#autoSaveContent').checked=false};root.querySelector('#offlineProgressText').textContent=summary;buttons();inspect()}
+ function render(id){const root=document.getElementById(id);if(!root)return;root.innerHTML='<section class="audio-card offline-panel"><div class="section-head"><h2>الحفظ دون إنترنت</h2></div><label class="auto-save-switch"><input type="checkbox" id="autoSaveContent"> الحفظ التلقائي عند الاتصال</label><p class="muted">يبدأ حفظ صفحات المصحف الـ604 والتفسير الميسر ومواقيت 12 شهرًا للمدينة المختارة تلقائيًا. الأذكار وروايات النزول وخلاصات الفتاوى ضمن التطبيق الأساسي. يمكنك اختيار التسجيلات من التلاوات.</p><div class="chips"><button class="btn primary" id="saveOffline">'+uiIcon('download')+' حفظ المحتوى</button><button class="btn" id="cancelOffline">إيقاف الحفظ</button></div><progress id="offlineProgress" max="604" value="0"></progress><p id="offlineProgressText" role="status" class="muted"></p><p id="offlineSavedStatus" class="muted"></p><details class="ink-download"><summary>خطوط مصحف المدينة دون إنترنت</summary><p>نزّل الخطوط الأصلية للصفحات بعد حفظ المحتوى. قد تحتاج إلى مئات الميغابايت. يبقى النص العثماني متاحًا عند غياب الخط.</p><div class="chips"><button class="btn" id="downloadQCF" '+(qcfDownloading?'disabled':'')+'>'+uiIcon('download')+' حفظ الخطوط</button><button class="btn" id="stopQCF" '+(qcfDownloading?'':'disabled')+'>إيقاف</button></div><p id="qcfProgress" role="status"></p></details><p class="muted">قد يحذف النظام بيانات المواقع عند نفاد مساحة الجهاز أو حذف بيانات المتصفح. البيانات لا تنتقل تلقائيًا بين نطاقات مختلفة.</p></section>';root.querySelector('#autoSaveContent').checked=autoEnabled();root.querySelector('#autoSaveContent').onchange=e=>setAuto(e.target.checked);root.querySelector('#saveOffline').onclick=()=>{const promise=prepare();buttons();promise.finally(inspect)};root.querySelector('#cancelOffline').onclick=()=>{setAuto(false);root.querySelector('#autoSaveContent').checked=false};root.querySelector('#offlineProgressText').textContent=summary;buttons();inspect()}
  const size=n=>!Number.isFinite(n)?'غير متاح':n>=1073741824?(n/1073741824).toFixed(2)+' GB':(n/1048576).toFixed(1)+' MB';
  async function inventory(){const root=document.getElementById('storageInventory');if(!root)return;root.innerHTML='<section class="audio-card"><h2>حالة التخزين</h2><p class="muted">جارٍ فحص الملفات المحفوظة فعليًا…</p></section>';try{
  const [p,t,a]=await Promise.all([caches.open(PAGE),caches.open(TAFSIR),caches.open('wird-audio-v5')]);const [pages,tafsirs,audio,months,estimate]=await Promise.all([p.keys(),t.keys(),a.keys(),PrayerView.calendarCount(),navigator.storage?.estimate?.().catch(()=>null)||null]);if(!root.isConnected)return;
- const rows=[['تنسيق المصحف',pages.length,604,'صفحة'],['التفسير الميسر',tafsirs.length,114,'سورة'],['مواقيت '+(PrayerView.currentPreference().city||'الموقع'),months,12,'شهرًا'],['خلاصات الفتاوى',Knowledge.answerCount(),Knowledge.totalCount(),'فتوى']];
+ const rows=[['تنسيق المصحف',pages.length,604,'صفحة'],['التفسير الميسر',tafsirs.length,114,'سورة'],['مواقيت '+(PrayerView.currentPreference().city||'الموقع'),months,12,'شهرًا'],['أسباب النزول',VerseStudy.references().length,VerseStudy.references().length,'رواية'],['خلاصات الفتاوى',Knowledge.answerCount(),Knowledge.totalCount(),'فتوى']];
  root.innerHTML='<section class="audio-card"><div class="section-head"><h2>حالة التخزين</h2><button id="storageRefresh" class="btn small">تحديث</button></div><div class="storage-stats"><div><small>المستخدم من حصة الموقع</small><strong>'+size(estimate?.usage)+'</strong></div><div><small>المتاح تقديريًا ضمن الحصة</small><strong>'+size(estimate?Math.max(0,estimate.quota-estimate.usage):NaN)+'</strong></div></div><p class="muted">هذه تقديرات المتصفح وليست مساحة الجهاز الإجمالية.</p>'+rows.map(([title,n,total,unit])=>'<div class="storage-item"><div><strong>'+esc(title)+'</strong><small>'+n+' / '+total+' '+unit+' · المتبقي '+Math.max(0,total-n)+'</small></div><progress max="'+total+'" value="'+Math.min(total,n)+'"></progress></div>').join('')+'<div class="storage-item"><strong>التلاوات المحفوظة</strong><small>'+audio.length+' ملف صوتي · اختر قارئًا بالأسفل لرؤية تفاصيل سوره.</small></div><p class="muted">الأذكار والفهرس والإعدادات ضمن التطبيق. لا تحذف بيانات المتصفح إذا أردت استمرار الوصول دون اتصال.</p></section>';root.querySelector('#storageRefresh').onclick=()=>{inventory();AudioEngine.refreshBulk()};
  }catch{if(root.isConnected)root.textContent='لم يتمكن المتصفح من قراءة مساحة التخزين.'}}
  window.addEventListener('online',()=>startAuto(true));document.addEventListener('visibilitychange',()=>{if(!document.hidden)startAuto()});

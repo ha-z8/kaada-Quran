@@ -50,6 +50,7 @@ function go(view,s,a){
  window.scrollTo(0,0);
 }
 function route(){
+ window.scrollTo(0,0);
  document.body.classList.remove('reading-focus');closeMoreMenu();closeDrawer();
  const integer=(n,fallback,min,max)=>Math.max(min,Math.min(max,Math.trunc(Number(n)||fallback)));
  const parts=location.hash.slice(1).split('/'),v=parts[0];
@@ -144,7 +145,7 @@ function ayahHtml(v){
 function toolbar(){
  const choose=state.quran.map(s=>'<option value="'+s.id+'" '+(state.surah===s.id?'selected':'')+'>'+esc(s.name)+'</option>').join('');
  const chosenMode=state.mode;
- const modes=[['mushaf','المصحف · ترتيب الأسطر'],['plain','قراءة متصلة'],['verses','آية بآية']].map(([id,label])=>'<option value="'+id+'" '+(chosenMode===id?'selected':'')+'>'+label+'</option>').join('');
+ const modes=[['mushaf','مصحف المدينة'],['plain','قراءة متصلة'],['verses','آية بآية']].map(([id,label])=>'<option value="'+id+'" '+(chosenMode===id?'selected':'')+'>'+label+'</option>').join('');
  return '<div class="reader-controls reader-controls-simple"><div class="reader-main"><label>السورة<select id="surahSelect" aria-label="اختر السورة">'+choose+'</select></label><label>طريقة العرض<select id="modeSelect" aria-label="طريقة عرض القرآن">'+modes+'</select></label></div><details class="reader-extra"><summary>إعدادات الخط والحجم <span aria-hidden="true">⌄</span></summary><div class="reader-extra-body"><div class="font-kind">يظهر خط مصحف المدينة عند توفر خط الصفحة، ويُعرض النص العثماني عند تعذّر تحميله.</div><label class="reader-font-control" for="quranFontSize">حجم الآيات<input id="quranFontSize" type="range" min="22" max="46" value="'+state.size+'"><output id="quranFontSizeValue">'+num(state.size)+'</output></label><div class="font-steps"><button class="btn small" data-size="-2" aria-label="تصغير الخط">أ−</button><button class="btn small" data-size="2" aria-label="تكبير الخط">أ+</button></div></div></details></div>';
 }
 function pageButtons(secondary=false){
@@ -154,7 +155,7 @@ function pageButtons(secondary=false){
  // Unicode beneath the ink remains selectable, searchable and accessible.
 async function pageFont(page){
  const family='Madinah'+page;
- if(document.fonts.check('20px '+family)&&[...document.fonts].some(f=>f.family===family&&f.status==='loaded'))return family;
+ if([...document.fonts].some(f=>f.family===family&&f.status==='loaded'))return family;
  const url='./fonts/qcf/QCF2'+String(page).padStart(3,'0')+'.ttf';
  const face=await new FontFace(family,'url("'+url+'")').load();
  document.fonts.add(face);
@@ -177,30 +178,9 @@ async function paintBasmala(){
  if(!document.querySelector('.printed-basmala,.plain-basmala,.basmala'))return;
  try{await pageFont(1);document.documentElement.classList.add('opening-ink')}catch{}
 }
-function fitMushafLines(){
- const container=document.querySelector('.qcf-lines');
- if(!container||!container.isConnected)return;
- const lines=[...container.querySelectorAll('.qcf-line, .qcf-basmala-words, .qcf-surah')];
- if(!lines.length)return;
- let size=Math.max(14,Math.min(51,Number(state.size)||32));
- container.style.setProperty('--qcf-render-size',size+'px');
- // Re-measure after every font-size adjustment: even long glyph lines must fit.
- for(let pass=0;pass<7;pass++){
-  let ratio=1;
-  for(const line of lines){
-   const width=line.classList.contains('qcf-basmala-words')?line.parentElement.clientWidth:line.clientWidth;
-   if(width>0&&line.scrollWidth>width+1)ratio=Math.min(ratio,(width-5)/line.scrollWidth);
-  }
-  if(ratio>=.992)break;
-  size=Math.max(3,size*ratio*.978);
-  container.style.setProperty('--qcf-render-size',size.toFixed(2)+'px');
- }
- container.dataset.fontFitted='true';
-}
-window.addEventListener('resize',()=>requestAnimationFrame(fitMushafLines));
+window.addEventListener('resize',()=>requestAnimationFrame(()=>fitTextLines(document.querySelector('.quran-text'))));
 
-// Keep the actual Uthmani text in the DOM. Source positions determine the lines;
-// never substitute presentation-form glyphs, and never discard a word or mark.
+// The underlying text and copy actions always use Unicode, even with Madinah ink.
 let mushafObserver;
 function fitTextLines(target){
  if(!target?.isConnected||target.dataset.lineLayout!=='source-aligned')return;
@@ -270,7 +250,7 @@ function renderQuran(){
   html+=s.verses.map(v=>{
    const item={...v,s:state.surah},clean=basmala(item);
    const prefix=(v.id===1&&state.surah!==1&&state.surah!==9?'<div class="basmala">بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ</div>':'');
-   return '<article class="verse-card" id="ayah-'+state.surah+'-'+v.id+'"><span class="tag">سورة '+esc(s.name)+' · '+num(v.id)+'</span><div class="verse-text">'+prefix+esc(clean.text)+'</div><div class="verse-buttons"><button class="btn primary small" data-ayah="'+state.surah+':'+v.id+'">'+uiIcon('play')+' الاستماع وخيارات الآية</button><button class="btn small" data-mark="'+state.surah+':'+v.id+'">'+(state.marks.includes(state.surah+':'+v.id)?'★ محفوظة':'☆ حفظ')+'</button></div></article>'
+   return '<article class="verse-card" id="ayah-'+state.surah+'-'+v.id+'"><span class="tag">سورة '+esc(s.name)+' · '+num(v.id)+'</span><div class="verse-text">'+prefix+esc(clean.text)+'</div><div class="verse-buttons"><button class="btn primary small" data-ayah="'+state.surah+':'+v.id+'">'+uiIcon('play')+' استماع وخيارات</button><button class="btn small" data-study="'+state.surah+':'+v.id+'">'+uiIcon('book')+' التفسير</button><button class="btn small" data-mark="'+state.surah+':'+v.id+'">'+(state.marks.includes(state.surah+':'+v.id)?'★ محفوظة':'☆ حفظ')+'</button></div></article>'
   }).join('');
  }else{
   const page=state.pages[state.page],first=page?.[0];
@@ -316,25 +296,28 @@ async function downloadQCFOffline(){
  if(qcfDownloading)return;
  if(!('caches'in window)){toast('متصفحك لا يدعم حفظ الصفحات محليًا');return}
  qcfDownloading=true;qcfStop=false;
- let done=0,errors=0,cache;const total=1208;
+ let done=0,errors=0,cache;const total=604;
  const status=$('qcfProgress');
- if(status)status.textContent='جاري حفظ 604 صفحة و604 خط…';
+ $('downloadQCF').disabled=true;$('stopQCF').disabled=false;
+ if(status)status.textContent='جارٍ حفظ خطوط المصحف…';
  try{
   if(navigator.storage?.persist)await navigator.storage.persist();
   cache=await caches.open(QCF_OFFLINE_CACHE);
   for(let page=1;page<=604;page++){
    if(qcfStop)break;
    const id=String(page).padStart(3,'0');
-   for(const u of ['./data/mushaf/pages/page-'+id+'.json','./fonts/qcf/QCF2'+id+'.ttf']){
-    if(qcfStop)break;
-    try{if(!(await cache.match(u)))await cache.add(u);done++}
+   const u='./fonts/qcf/QCF2'+id+'.ttf';
+    try{if(!(await cache.match(u))){
+      const res=await fetch(u);
+      if(!res.ok||!/(font|octet-stream|truetype)/i.test(res.headers.get('content-type')))throw Error('font');
+      await cache.put(u,res);
+     }done++}
     catch(e){errors++;if(errors>5)throw new Error('الملفات غير متاحة أو المساحة غير كافية')}
-   }
-   if(page%5===0&&status)status.textContent='تم حفظ '+num(done)+' / '+num(total)+' ملفًا';
+   if(page%5===0&&$('qcfProgress'))$('qcfProgress').textContent='تم حفظ '+num(done)+' / '+num(total)+' ملفًا';
   }
-  if(status)status.textContent=qcfStop?'توقف التنزيل، ويمكنك الاستكمال لاحقًا.':errors?'اكتمل جزء من الملفات وتعذّر تنزيل '+num(errors):'✓ أصبح مصحف المدينة بالخطوط والصفحات متاحًا دون إنترنت.';
- }catch(e){if(status)status.textContent='تعذر استكمال الحفظ: '+e.message}
- finally{qcfDownloading=false}
+  if($('qcfProgress'))$('qcfProgress').textContent=qcfStop?'توقف التنزيل، ويمكنك الاستكمال لاحقًا.':errors?'اكتمل جزء من الملفات وتعذّر تنزيل '+num(errors):'حُفظت خطوط الصفحات كلها.';
+ }catch(e){if($('qcfProgress'))$('qcfProgress').textContent='تعذر استكمال الحفظ: '+e.message}
+ finally{qcfDownloading=false;if($('downloadQCF')){$('downloadQCF').disabled=false;$('stopQCF').disabled=true}}
 }
 const TASBIH_ITEMS=['سُبْحَانَ اللَّهِ','الْحَمْدُ لِلَّهِ','اللَّهُ أَكْبَرُ','لَا إِلَهَ إِلَّا اللَّهُ','أَسْتَغْفِرُ اللَّهَ','سُبْحَانَ اللَّهِ وَبِحَمْدِهِ'];
 function renderTasbih(){
@@ -344,7 +327,7 @@ function renderTasbih(){
  $('content').innerHTML='<div class="section-head"><h2>المسبحة</h2><span>محفوظة على جهازك</span></div><section class="tasbih-panel"><div class="tasbih-options"><label>الذكر <select id="tasbihSelect">'+TASBIH_ITEMS.map((t,i)=>'<option value="'+i+'" '+(i===selection?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><label>الهدف <select id="tasbihGoal">'+[33,100,300,1000].map(x=>'<option value="'+x+'" '+(x===goal?'selected':'')+'>'+num(x)+'</option>').join('')+'</select></label></div><div class="tasbih-word">'+esc(TASBIH_ITEMS[selection])+'</div><button class="tasbih-button" data-tasbih-add aria-label="تسبيح، اضغط للزيادة"><small>اضغط للتسبيح</small><strong>'+num(n)+'</strong><span>الهدف '+num(goal)+'</span></button><div class="progressbar"><div style="width:'+Math.min(100,n/goal*100)+'%"></div></div><p class="tasbih-today">أذكار اليوم: <strong>'+num(totalToday)+'</strong></p><div class="chips tasbih-actions"><button class="btn" data-tasbih-minus>تراجع</button><button class="btn" data-tasbih-reset>تصفير</button><button class="btn primary" data-tasbih-next>الذكر التالي ←</button></div><small class="muted">يمكنك استخدام مفتاح المسافة في الكمبيوتر للعدّ.</small></section>';
 }
 function renderSettings(){
- $('content').innerHTML='<div class="section-head"><h2>الإعدادات</h2></div><div id="prayerSettings"></div><div id="offlineSettings"></div><section class="settings-grid"><div class="audio-card"><h2>القراءة</h2><label>طريقة العرض <select id="settingsMode"><option value="plain" '+(state.mode==='plain'?'selected':'')+'>قراءة متصلة</option><option value="mushaf" '+(state.mode==='mushaf'?'selected':'')+'>المصحف · ترتيب الأسطر</option><option value="verses" '+(state.mode==='verses'?'selected':'')+'>آية بآية</option></select></label><label>الخط <select id="settingsFont">'+[['Naskh','نسخ واضح — الخط المعتمد']].map(([v,n])=>'<option value="'+v+'" '+(state.font===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label>حجم الآيات <input id="settingsSize" type="range" min="22" max="46" value="'+state.size+'"></label></div><div class="audio-card"><h2>التطبيق</h2><label>المظهر <select id="settingsTheme"><option value="light" '+(!state.dark?'selected':'')+'>فاتح</option><option value="dark" '+(state.dark?'selected':'')+'>داكن</option></select></label><p class="muted">القرآن والأذكار محفوظان على الجهاز بعد التثبيت. التلاوات تُنزّل عند اختيارك من قسم الصوتيات.</p></div></section><details class="audio-card audio-advanced"><summary>فحص سلامة الملفات</summary><p class="muted">فحص النص والخطوط والتخزين المحلي.</p><button class="btn primary" id="runDiagnostics">بدء الفحص</button><div id="diagResults" role="status" aria-live="polite"></div></details>';
+ $('content').innerHTML='<div class="section-head"><h2>الإعدادات</h2></div><div id="prayerSettings"></div><div id="offlineSettings"></div><section class="settings-grid"><div class="audio-card"><h2>القراءة</h2><label>طريقة العرض <select id="settingsMode"><option value="plain" '+(state.mode==='plain'?'selected':'')+'>قراءة متصلة</option><option value="mushaf" '+(state.mode==='mushaf'?'selected':'')+'>مصحف المدينة</option><option value="verses" '+(state.mode==='verses'?'selected':'')+'>آية بآية</option></select></label><label>الخط <select id="settingsFont">'+[['Naskh','نسخ واضح — الخط المعتمد']].map(([v,n])=>'<option value="'+v+'" '+(state.font===v?'selected':'')+'>'+n+'</option>').join('')+'</select></label><label>حجم الآيات <input id="settingsSize" type="range" min="22" max="46" value="'+state.size+'"></label></div><div class="audio-card"><h2>التطبيق</h2><label>المظهر <select id="settingsTheme"><option value="light" '+(!state.dark?'selected':'')+'>فاتح</option><option value="dark" '+(state.dark?'selected':'')+'>داكن</option></select></label><p class="muted">القرآن والأذكار محفوظان على الجهاز بعد التثبيت. التلاوات تُنزّل عند اختيارك من قسم الصوتيات.</p></div></section><details class="audio-card audio-advanced"><summary>فحص سلامة الملفات</summary><p class="muted">فحص النص والخطوط والتخزين المحلي.</p><button class="btn primary" id="runDiagnostics">بدء الفحص</button><div id="diagResults" role="status" aria-live="polite"></div></details>';
 }
 async function runDiagnostics(){
  const el=$('diagResults');if(!el)return;el.textContent='جارٍ فحص الملفات والاتصال…';
@@ -375,8 +358,8 @@ function paintVerses(scroll=false){
  for(const [key,cls] of [[state.searchTarget,'verse-found'],[state.playing,'verse-playing']]){if(!key)continue;const node=$('ayah-'+key.replace(':','-'));if(node){node.classList.add(cls);document.querySelectorAll('.printed-word[data-ayah="'+key+'"]').forEach(n=>n.classList.add(cls));if(scroll&&((state.playing&&key===state.playing)||(!state.playing&&key===state.searchTarget)))node.scrollIntoView({block:'center',behavior:'auto'})}}
 }
 function followAudio(v){state.playing=v?v.s+':'+v.id:null;if(state.view!=='quran'){return}if(v){const page=printedPage(v.s,v.id);if(state.surah!==v.s||(state.mode==='mushaf'&&state.page!==page)){state.surah=v.s;state.page=page;state.ayah=v.id;history.replaceState(null,'','#quran/'+v.s+'/'+v.id);render()}}paintVerses(Boolean(v))}
-function closeDrawer(){state.selected=null;$('verseDrawer').hidden=true;$('overlay').hidden=true}
-function openDrawer(s,a){const v=verse(s,a);if(!v)return;state.selected={s,a};$('drawerTitle').textContent='سورة '+surah(s).name+' · الآية '+num(a);$('drawerText').textContent=basmala({...v,s}).text;$('drawerBookmark').innerHTML=uiIcon('saved')+(state.marks.includes(s+':'+a)?' إزالة العلامة':' حفظ العلامة');$('verseDrawer').hidden=false;$('overlay').hidden=false;$('verseDrawer').scrollTop=0;VerseStudy.reset(s,a);updateDrawerAudio()}
+function closeDrawer(){state.selected=null;document.body.classList.remove('verse-open');$('verseDrawer').hidden=true;$('overlay').hidden=true}
+function openDrawer(s,a){const v=verse(s,a);if(!v)return;state.selected={s,a};$('drawerTitle').textContent='سورة '+surah(s).name+' · الآية '+num(a);$('drawerText').textContent=basmala({...v,s}).text;$('drawerBookmark').innerHTML=uiIcon('saved')+(state.marks.includes(s+':'+a)?' إزالة العلامة':' حفظ العلامة');document.body.classList.add('verse-open');$('verseDrawer').hidden=false;$('overlay').hidden=false;$('verseDrawer').scrollTop=0;VerseStudy.reset(s,a);updateDrawerAudio()}
 function mark(s,a){const key=s+':'+a;state.marks=state.marks.includes(key)?state.marks.filter(v=>v!==key):[...state.marks,key];save('marks',state.marks);toast('تم تحديث العلامة المرجعية');closeDrawer();render()}
 function pair(text){const [s,a]=String(text).split(':').map(Number);return verse(s,a)?{s,a}:null}
 function searchView(value){
@@ -394,6 +377,7 @@ function handleClick(e){
  if(t.dataset.surah){state.searchTarget=null;go('quran',Number(t.dataset.surah),1);return}
  if(t.hasAttribute('data-resume')){state.searchTarget=null;go('quran',state.last.s,state.last.a);return}
  if(t.dataset.open){const v=pair(t.dataset.open);if(v){state.searchTarget=t.dataset.open;go('quran',v.s,v.a);requestAnimationFrame(()=>requestAnimationFrame(()=>paintVerses(true)))}return}
+ if(t.dataset.study){const v=pair(t.dataset.study);if(v){openDrawer(v.s,v.a);$('studyTafsir').click()}return}
  if(t.dataset.ayah){if(window.getSelection()?.toString().trim())return;const v=pair(t.dataset.ayah);if(v)openDrawer(v.s,v.a);return}
  if(t.dataset.mark){const v=pair(t.dataset.mark);if(v)mark(v.s,v.a);return}
  if(t.dataset.page){location.hash='#page/'+Math.max(1,Math.min(604,state.page+Number(t.dataset.page)));return}
