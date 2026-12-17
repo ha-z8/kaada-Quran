@@ -304,3 +304,4 @@ try{
  assert.deepEqual(errors,[],'No uncaught JavaScript errors');
  console.log('PASS: Quran safe Unicode 200 ayahs, PUA blocked, adhkar, daily tasbih, 21 requested reciters, search, offline, responsive');
 }finally{await browser.close();server.close()}
+if(process.env.GITHUB_ACTIONS)await import('./recording-audit.mjs');
