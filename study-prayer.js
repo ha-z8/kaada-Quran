@@ -107,25 +107,40 @@ const VerseStudy=(()=>{
   }
   return d;
  }
- async function tafsir(){
+ const books={arabic_moyassar:'التفسير الميسّر',arabic_mokhtasar:'المختصر في تفسير القرآن الكريم',arabic_seraj:'معاني الكلمات'};
+ function bookControl(book){
+  const el=element('select','','study-book');
+  el.setAttribute('aria-label','كتاب التفسير');
+  for(const [key,title] of Object.entries(books))el.add(new Option(title,key,false,book===key));
+  el.onchange=()=>tafsir(el.value);panel().prepend(el);
+ }
+ async function tafsir(book='arabic_moyassar'){
   if(!selected)return;
-  const {s,a}=selected,id=activate('studyTafsir'),key='wird9:tafsir:'+s+':'+a;
-  panel().textContent='جارٍ تحميل التفسير الميسّر…';
+  const {s,a}=selected,id=activate('studyTafsir'),key='wird9:tafsir:'+(book==='arabic_moyassar'?'':book+':')+s+':'+a;
+  panel().textContent='جارٍ تحميل '+books[book]+'…';bookControl(book);
   const matches=row=>Number(row?.sura)===s&&Number(row?.aya)===a&&typeof row.translation==='string'&&row.translation.trim();
   try{
-   let row=await OfflineKit.tafsir(s,a);
+   let row=book==='arabic_moyassar'?await OfflineKit.tafsir(s,a):null;
    if(!matches(row))try{row=JSON.parse(localStorage.getItem(key))}catch{}
    if(!matches(row)){
-    const res=await fetch('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/'+s+'/'+a,{signal:AbortSignal.timeout(12000)});
+    const res=await fetch('https://quranenc.com/api/v1/translation/aya/'+book+'/'+s+'/'+a,{signal:AbortSignal.timeout(12000)});
     if(!res.ok)throw Error();
-    row=(await res.json()).result;if(!matches(row))throw Error();
+    row=(await res.json()).result;
+    if(book==='arabic_seraj'&&Number(row?.sura)===s&&Number(row?.aya)===a&&!row.translation?.trim()){
+     if(id===request){panel().textContent='لا يوجد شرح مفردات لهذه الآية في هذا المصدر.';bookControl(book)}return;
+    }
+    if(!matches(row))throw Error();
     try{localStorage.setItem(key,JSON.stringify(row))}catch{}
    }
-   if(id===request)reading('التفسير الميسّر',row.translation.trim(),'موسوعة القرآن الكريم · التفسير الميسّر',typeof row.footnotes==='string'?row.footnotes.trim():'');
+   if(id===request){
+    const version={arabic_moyassar:'1.0.1',arabic_mokhtasar:'1.0.0',arabic_seraj:''}[book];
+    reading(books[book],row.translation.trim(),'موسوعة القرآن الكريم · QuranEnc.com · '+books[book]+(version?' · إصدار '+version:''),typeof row.footnotes==='string'?row.footnotes.trim():'');
+    bookControl(book);
+   }
   }catch{
    if(id!==request)return;
-   const retry=element('button','إعادة المحاولة','btn small');retry.onclick=tafsir;
-   panel().replaceChildren(element('p','تعذّر تحميل تفسير هذه الآية والتحقق من رقمه. تأكد من الاتصال ثم أعد المحاولة.'),retry);
+   const retry=element('button','إعادة المحاولة','btn small');retry.onclick=()=>tafsir(book);
+   panel().replaceChildren(element('p','تعذّر تحميل تفسير هذه الآية والتحقق من رقمه. تأكد من الاتصال ثم أعد المحاولة.'),retry);bookControl(book);
   }
  }
  function reason(){
@@ -137,7 +152,7 @@ const VerseStudy=(()=>{
   panel().append(index());
  }
  document.addEventListener('DOMContentLoaded',()=>{
-  document.getElementById('studyTafsir').onclick=tafsir;
+  document.getElementById('studyTafsir').onclick=()=>tafsir();
   document.getElementById('studyAsbab').onclick=reason;
  });
  return {index,references:()=>reports.map(r=>[r.s+':'+r.start,r]),reset(s,a){
@@ -345,7 +360,7 @@ const DailyDevotion=(()=>{
  const toggle=node.querySelector('#pauseDevotion');toggle.setAttribute('aria-label',paused?'تشغيل التبديل التلقائي':'إيقاف التبديل التلقائي');toggle.setAttribute('aria-pressed',String(paused));toggle.title=toggle.getAttribute('aria-label');toggle.innerHTML=paused?'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7Z"/></svg>':'<svg viewBox="0 0 24 24" fill="currentColor"><rect x="8" y="5" width="3" height="14" rx="1"/><rect x="14" y="5" width="3" height="14" rx="1"/></svg>';
  const bar=node.querySelector('.devotion-progress i');bar.style.animation='none';void bar.offsetWidth;bar.style.animation=paused||document.hidden?'none':'devotion-time 30s linear forwards';node.classList.toggle('rotation-paused',paused);schedule();
  }
- function library(view){const node=document.getElementById('content');const intro=view==='khatm'?'<p class="muted">لا يثبت دعاء مخصوص عن النبي ﷺ لختم القرآن. هذه أدعية عامة يجوز الدعاء بها عند الختم. <a href="#sources/khatm">التوثيق</a></p>':'<p class="muted">مختارات موثقة من القرآن وصحيح البخاري وصحيح مسلم. ليست نسخًا كاملة من الكتب.</p>';node.innerHTML='<div class="section-head"><h2>'+(view==='khatm'?'أدعية ختم القرآن':'مكتبة الأذكار')+'</h2><button class="btn" data-devotion="all">حصن المسلم</button></div>'+intro+entries.map((x,i)=>'<article class="dhikr-card"><span class="tag">'+x.book+'</span><p class="dhikr-text">'+x.text+'</p><a class="dhikr-ref" href="#sources/rotation/'+i+'">التوثيق</a><div class="chips"><button class="btn small" data-library-rotation="'+i+'">إضافة للرئيسية</button></div></article>').join('');node.querySelectorAll('[data-library-rotation]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.libraryRotation);add({...entries[i],key:'library:'+i})})}
+ function library(view){const node=document.getElementById('content');const intro=view==='khatm'?'<p class="muted">لا يثبت دعاء مخصوص عن النبي ﷺ لختم القرآن. هذه أدعية عامة يجوز الدعاء بها عند الختم. <a href="#sources/khatm">التوثيق</a></p>':'<p class="muted">مختارات موثقة من القرآن وصحيح البخاري وصحيح مسلم. ليست نسخًا كاملة من الكتب.</p>';node.innerHTML='<div class="section-head"><h2>'+(view==='khatm'?'أدعية ختم القرآن':'مكتبة الأذكار')+'</h2></div>'+intro+entries.map((x,i)=>'<article class="dhikr-card"><span class="tag">'+x.book+'</span><p class="dhikr-text">'+x.text+'</p><a class="dhikr-ref" href="#sources/rotation/'+i+'">التوثيق</a><div class="chips"><button class="btn small" data-library-rotation="'+i+'">إضافة للرئيسية</button></div></article>').join('');node.querySelectorAll('[data-library-rotation]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.libraryRotation);add({...entries[i],key:'library:'+i})})}
  document.addEventListener('visibilitychange',()=>{clearTimeout(timer);if(!document.hidden)render()});
  return {render,library,add,manage,references:()=>pool()};
 })();

@@ -90,3 +90,57 @@ const Reading=(()=>{
  }
  return {apply,controls,settings,cover,index,inkVerse};
 })();
+
+const DhikrSession=(()=>{
+ let key='',order=[],index=0;
+ const books=[['all','حصن المسلم'],['riyadh','رياض الصالحين'],['books','مختارات الصحيحين'],['khatm','أدعية الختم']];
+ function mount(){
+  const root=$('content'),book=state.devotion||'all';
+  const nav=document.createElement('nav');nav.className='book-switch';nav.setAttribute('aria-label','كتب الأذكار');
+  nav.innerHTML=books.map(([value,title])=>'<button data-devotion="'+value+'" aria-pressed="'+(value===book)+'">'+uiIcon('book')+title+'</button>').join('');
+  root.prepend(nav);
+  const section=root.querySelector('.dhikr-layout>section')||root;
+  const cards=Array.from(section.querySelectorAll('.dhikr-card'));
+  if(!cards.length)return;
+  const mode=get('dhikr-mode','list');
+  const controls=document.createElement('div');controls.className='session-choices';
+  const modes=[['list','قائمة'],['single','ذكرًا ذكرًا']];
+  if(book==='all'&&cards.length>1)modes.push(['random','عشوائي في الباب']);
+  const active=modes.some(([m])=>m===mode)?mode:mode==='random'?'single':'list';
+  controls.innerHTML=modes.map(([m,label])=>'<button data-session="'+m+'" aria-pressed="'+(active===m)+'">'+label+'</button>').join('');
+  cards[0].before(controls);
+  controls.onclick=e=>{const mode=e.target.dataset.session;if(mode){save('dhikr-mode',mode);key='';render()}};
+  if(active==='list')return;
+  const id=[dayKey(),book,active,state.chapter,state.hisnSearch,state.hisnFilter,cards.map(c=>c.querySelector('[data-count]')?.dataset.count).join('/')].join('|');
+  if(id!==key){
+   key=id;index=0;order=cards.map((_,i)=>i);
+   if(active==='random')for(let i=order.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[order[i],order[j]]=[order[j],order[i]]}
+  }
+  const counted=book==='all';
+  if(!counted)cards.forEach((c,i)=>{
+   const button=document.createElement('button'),saved='dhikr-read-'+book+'-'+dayKey();
+   button.className='btn primary count-button';button.textContent='أتممت الذكر';
+   if(get(saved,[]).includes(i)){c.classList.add('done');button.textContent='تمّ · إعادة';}
+   button.onclick=()=>{const list=get(saved,[]);save(saved,list.includes(i)?list.filter(n=>n!==i):[...list,i]);render()};
+   c.querySelector('.dhikr-text').after(button);
+  });
+  const done=i=>cards[order[i]].classList.contains('done');
+  const all=cards.every(c=>c.classList.contains('done'));
+  if(!all&&done(index)){do{index=(index+1)%order.length}while(done(index))}
+  const pager=document.createElement('div');pager.className='session-pager';
+  controls.after(pager);
+  function show(){
+   cards.forEach((c,i)=>{c.hidden=i!==order[index];c.classList.add('single-dhikr')});
+   pager.innerHTML='<button class="btn small" data-step="-1" '+(index===0?'disabled':'')+'>السابق</button><strong role="status">'+(all?'اكتملت المجموعة':num(index+1)+' من '+num(order.length))+'</strong><button class="btn small" data-step="1" '+(index===order.length-1?'disabled':'')+'>التالي</button><small>'+(all?'يمكنك مراجعة الأذكار أو إعادة العدّ':'اضغط زر العدّ أو مفتاح المسافة · ينتقل العرض عند الإتمام')+'</small>';
+  }
+  pager.onclick=e=>{if(e.target.dataset.step){index+=Number(e.target.dataset.step);show()}};
+  show();
+ }
+ document.addEventListener('keydown',e=>{
+  if(e.code!=='Space'||e.altKey||e.ctrlKey||e.metaKey||e.target.closest('input,textarea,select,[contenteditable],a,summary,button:not(.count-button)'))return;
+  const b=document.querySelector('.single-dhikr:not([hidden]):not(.done) .count-button:enabled');
+  if(!b||!$('verseDrawer').hidden)return;
+  e.preventDefault();if(!e.repeat)b.click();
+ });
+ return {mount};
+})();

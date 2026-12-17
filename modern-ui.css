@@ -156,3 +156,74 @@ body{font-size:15px} .app{min-height:100dvh}.topbar{max-width:1060px;padding:18p
 .ink-download{border-top:1px solid var(--line);padding-block:12px}
 .ink-download summary{cursor:pointer;font-weight:600;color:var(--green)}
 .calendar-selection:not(:has([data-cal-today])){display:none}
+
+/* Reading preferences and paper, independent of the surrounding app */
+body[data-paper],.paper-choice[data-skin]{--paper:#fffaef;--text:#322817;--rule:#b09056;--band:#f3e6c9;--ornament:#805d23}
+body[data-paper=palm],.paper-choice[data-skin=palm]{--paper:#f2f9f1;--text:#102c23;--rule:#558371;--band:#dfefe3;--ornament:#235940}
+body[data-paper=paper],.paper-choice[data-skin=paper]{--paper:#fff;--text:#232323;--rule:#d8d6ce;--band:#f6f6f4;--ornament:#545454}
+body[data-paper=night],.paper-choice[data-skin=night]{--paper:#15232b;--text:#f7efd9;--rule:#977e51;--band:#243742;--ornament:#efd292}
+body[data-paper] :is(.paper-preview,.quran-page,.plain-reader,.verse-card){color:var(--text);background:var(--paper);border-color:var(--rule)}
+body[data-paper] :is(.quran-page .quran-text,.plain-verses,.verse-text){color:var(--text)}
+body[data-paper] :is(.printed-surah,.plain-surah-heading,.surah-divider){background:var(--band);color:var(--ornament);border-color:var(--rule)}
+body[data-paper] :is(.qpage-header,.qpage-footer,.qpage-footer span,.printed-surah:before,.printed-surah:after,.plain-verse-number,.verse-card>.tag){color:var(--ornament);border-color:var(--rule)}
+body[data-paper=palm] .printed-surah{border-radius:60px 6px;border-width:4px}
+body[data-paper=palm] .printed-surah:before,body[data-paper=palm] .printed-surah:after{content:'❖'}
+body[data-paper=paper] .printed-surah{background:none;border-width:0 0 1px}
+body[data-paper=paper] .printed-surah:before,body[data-paper=paper] .printed-surah:after{display:none}
+body[data-paper=night] .printed-surah{border-radius:30px;border-width:4px}
+body[data-paper=night] :is(.verse-playing,.verse-found,.printed-word:hover,.plain-verse:hover,.ayah:hover){background:#735824!important;color:white!important}
+body[data-paper] .quran-page{box-shadow:inset 0 0 0 4px var(--paper),inset 0 0 0 5px var(--rule),0 15px 35px #33281610}
+body[data-paper=paper] .quran-page{box-shadow:none}
+.plain-reader{padding:clamp(12px,3vw,30px);border:1px solid;border-radius:12px}
+.plain-verses,.verse-text,.paper-preview p{font:400 var(--qsize)/2.12 var(--qfont);font-synthesis:none}
+.preferences{max-width:1070px;margin:auto}
+.pref-title,.pref-links,.row-choice,.size-controls,.pref-storage,.plan-inline,.plan-inline a,.plan-line,.index-head,.week-nav,.session-pager{display:flex;align-items:center;gap:12px}
+.pref-title{margin-bottom:18px}
+.pref-title h2,.week-nav h2,.index-head h2{margin:0 0 4px}
+.preferences small,.paper-controls small,.index-head small,.date-help,.session-pager small,.week-nav small,.complex-links small{color:var(--muted);line-height:1.7}
+.pref-links,.paper-selector,.preferences-grid,.size-controls,.complex-links,.qibla-view{display:grid;gap:12px}
+.pref-links,.paper-selector,.complex-links{grid-template-columns:repeat(4,minmax(0,1fr))}
+.pref-links{margin-bottom:20px;background:var(--surface);border-radius:18px;padding:6px;gap:4px}
+.pref-links button,.book-switch button,.session-choices button,.paper-choice{color:var(--ink);background:transparent;border:1px solid transparent;border-radius:13px;padding:11px 5px;display:flex;align-items:center;justify-content:center;gap:7px;font-weight:600}
+.pref-links button:hover,.session-choices button:hover,.book-switch button:hover{background:var(--pale)}
+.pref-links svg,.book-switch svg{width:20px;color:var(--green)}
+.preferences-grid,.qibla-view{grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
+.preferences .audio-card,.preferences #prayerSettings{scroll-margin-top:95px}
+.preferences .audio-card{padding:clamp(16px,2.4vw,26px);margin-bottom:16px}
+.preferences .audio-card h2{justify-content:start;font-size:19px;margin:0 0 14px}
+.preferences input[type=checkbox],.plan-inline input{width:19px;height:19px;accent-color:var(--green);vertical-align:middle}
+.pref-storage{color:var(--green);font-weight:600}
+.pref-storage svg:last-child,.index-head button,.surah-card>.ui-icon{margin-inline-start:auto}
+.row-choice{justify-content:space-between;flex-wrap:wrap;font-size:14px;font-weight:600}
+.row-choice select{flex:1 1 130px;max-width:220px;min-width:0}
+.paper-controls{display:grid;gap:17px;margin-top:16px}
+.paper-selector{gap:6px}
+.paper-choice{flex-direction:column;border-color:var(--line);font-size:13px;min-width:0}
+.paper-choice i{display:grid;place-items:center;width:40px;height:52px;border-radius:3px;border:3px double var(--rule);background:var(--paper);color:var(--ornament);font:400 21px WirdNaskh}
+.paper-choice[aria-pressed=true]{border-color:var(--green);box-shadow:inset 0 0 0 1px var(--green);background:var(--pale)}
+.paper-preview{border:3px double;border-radius:12px;text-align:center;padding:14px 10px}
+.paper-preview span{color:var(--ornament);font-size:12px}
+.paper-preview p{margin:4px 0}
+.size-controls{grid-template-columns:auto minmax(0,1fr) auto auto;direction:ltr}
+.size-controls input{min-width:0;width:100%;accent-color:var(--green)}
+.size-controls output{font-variant-numeric:tabular-nums;min-width:24px}
+#drawerText,.devotion-text.ink-verse{--glyph:clamp(23px,4vw,31px);display:block;font:400 var(--glyph)/2.15 WirdHafs,WirdNaskh,serif;font-synthesis:none;letter-spacing:normal;word-spacing:normal;direction:rtl;text-align:center;overflow-wrap:normal;white-space:normal}
+.ink-verse span[data-ink]{display:inline-block;font-size:0;line-height:0;vertical-align:middle}
+.ink-verse span[data-ink]::before{display:inline-block;content:attr(data-ink);font:400 var(--glyph)/2 var(--verse-font);direction:rtl;vertical-align:middle}
+.study-book{margin-bottom:12px;width:100%;font-weight:600}
+.study-panel .reading-body{white-space:pre-line}
+.plan-inline{justify-content:space-between;flex-wrap:wrap;padding:14px;border:1px solid var(--line);background:var(--surface);border-radius:16px;margin:12px auto;max-width:670px;font-size:13px}
+.plan-inline a{gap:5px;color:var(--green);font-weight:bold}
+.plan-inline label{width:100%;color:var(--muted)}
+.plan-line{flex:1 1 165px;gap:7px;font-size:13px}
+.plan-line progress{flex:1;min-width:45px;width:50px;accent-color:var(--green)}
+.index-head{background:linear-gradient(110deg,var(--surface),var(--pale));padding:20px;border-radius:18px;gap:20px;flex-wrap:wrap;margin-bottom:18px}
+.index-head span{font-size:13px}
+.index-head .mushaf-cover{width:74px}
+.surah-card>span:nth-child(2){display:grid;gap:2px}
+.surah-card>.ui-icon{width:15px;color:var(--muted)}
+#indexTabs [aria-pressed=true],.book-switch [aria-pressed=true],.session-choices [aria-pressed=true]{color:var(--surface);background:var(--green)}
+.book-switch [aria-pressed=true] svg{color:inherit}
+#content .resume-art{flex:0 0 clamp(72px,10vw,110px);height:auto;background:none;border:0;transform:rotate(-5deg)}
+#content .resume-art svg{width:100%;height:auto}
+.mushaf-cover{filter:drop-shadow(-4px 7px 5px #14291528)}

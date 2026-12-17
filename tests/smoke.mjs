@@ -61,6 +61,10 @@ try{
  assert.equal(await page.title(),'منصة القرآن الكريم');
  for(const cls of ['.brand-emblem','.brand-calligraphy','.brand-footer']){await page.locator(cls).waitFor();await page.waitForFunction(c=>{const img=document.querySelector(c);return img?.complete&&img.naturalWidth>0},cls)}
  await page.locator('#homeCalendar .calendar-day.is-today').waitFor();
+ assert.equal(await page.locator('.week-row button').count(),7);
+ await page.waitForFunction(()=>/^\d{2}:\d{2}:\d{2}$/.test(document.querySelector('[role=timer]')?.textContent));
+ const timer=await page.locator('[role=timer]').textContent();
+ await page.waitForFunction(old=>document.querySelector('[role=timer]')?.textContent!==old,timer);
  await page.locator('[data-cal-toggle]').click();
  assert.equal(await page.locator('.annual-grid .calendar-month').count(),12,'Full Gregorian calendar');
  await page.locator('[data-cal-kind="islamic"]').click();
@@ -70,6 +74,11 @@ try{
  assert.equal(await page.locator('.home-links .feature').count(),3,'Three home tools');
  await open('#plan');await page.locator('#planAdd').click();assert.match(await page.locator('.tool-card h3').innerText(),/١/);await page.reload();await page.locator('#planUndo').click();
  await open('#qibla');await page.locator('#qiblaGPS').waitFor();assert.ok(await page.evaluate(()=>Math.abs(WorshipTools.bearing(24.7136,46.6753)-243.7)<3));
+ await ctx.grantPermissions(['geolocation'],{origin:BASE});
+ await ctx.setGeolocation({latitude:24.7136,longitude:46.6753,accuracy:15});
+ await page.locator('#qiblaGPS').click();
+ await page.waitForFunction(()=>document.querySelector('#placeName').textContent.includes('موقع الجهاز'));
+ assert.match(await page.locator('#qiblaNeedle').getAttribute('style'),/rotate\(24/);
  await open('#library');
  assert.equal(await page.locator('.surah-card').count(),114,'114 surahs visible in dedicated index');
 
@@ -112,6 +121,10 @@ try{
  await ctx.unroute('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255');
  await open('#settings');
 
+ await page.locator('#prayerGPS').click();
+ await page.waitForFunction(()=>PrayerView.currentPreference().auto&&PrayerView.currentPreference().lat===24.714);
+ await page.locator('[data-skin="night"]').click();
+ await page.locator('[data-scale="2"]').click();
  await page.locator('#prayerCity').fill('الخرج');
  await page.locator('#prayerManual').click();
  await open('#prayer');
@@ -120,6 +133,19 @@ try{
  assert.equal(await page.locator('.prayer-hour strong').nth(3).innerText(),'3:00','12-hour Asr display');
  assert.equal(await page.locator('.prayer-hour small').nth(3).innerText(),'م');
  await ctx.unroute('https://api.aladhan.com/v1/timingsByCity/**');
+ await open('#quran/2/19');
+ assert.equal(await page.locator('body').getAttribute('data-paper'),'night');
+ await page.locator('.quran-text.madinah-ink #ayah-2-19').click();
+ await page.locator('#drawerText.ink-verse').waitFor();
+ assert.equal(await page.locator('#drawerText [data-ink]').count(),19);
+ assert.equal(await page.evaluate(()=>document.getElementById('drawerText').textContent),await page.evaluate(()=>W.state.quran[1].verses[18].text));
+ await page.locator('#drawerClose').click();
+ await page.locator('[data-auto-page]').check();
+ await page.locator('[data-page="1"]').first().click();
+ await page.locator('.quran-page[data-page-number="5"]').waitFor();
+ await open('#page/4');
+ await page.locator('[data-finish-page][aria-pressed=true]').click();
+ await page.locator('[data-auto-page]').uncheck();
  await open('#quran/3/1');
  await page.locator('#modeSelect').selectOption('plain');
  await page.locator('.plain-reader').waitFor();
@@ -161,6 +187,13 @@ try{
  assert.ok((await page.locator('.chapter-button').count())>=1,'Hisn search');
  await page.locator('#hisnSearch').fill('zzzzzz-not-found');await page.waitForTimeout(350);assert.equal(await page.locator('.dhikr-card').count(),0,'No unrelated chapter on empty result');
 
+ await open('#adhkar');await page.locator('[data-filter="الصباح"]').click();
+ await page.locator('[data-session="random"]').click();
+ const id=await page.locator('.single-dhikr:visible .count-button').getAttribute('data-count');
+ assert.ok(id.startsWith('26:'));
+ await page.keyboard.press('Space');
+ assert.equal(await page.evaluate(k=>W.state.counts[k],id),1);
+ await page.locator('[data-session="list"]').click();
  await open('#tasbih');
  await page.locator('[data-tasbih-add]').click();
  assert.ok((await page.locator('.tasbih-button strong').innerText()).includes('١'),'Tasbih increments');
@@ -309,6 +342,11 @@ try{
 }finally{await browser.close();server.close()}
 
 try{
- const result=await(await fetch('https://quranenc.com/api/v1/translations/list/arabic?localization=ar',{signal:AbortSignal.timeout(9000)})).json();
+ const result=await(await fetch('https://quranenc.com/api/v1/translations/list/ar?localization=ar',{signal:AbortSignal.timeout(9000)})).json();
  console.log('BOOKS',JSON.stringify(result.translations?.map(x=>[x.key,x.version])||result).slice(0,780));
 }catch{}
+
+await Promise.all(['arabic_moyassar','arabic_mokhtasar','arabic_seraj'].map(async id=>{
+ try{const r=await fetch('https://quranenc.com/api/v1/translation/aya/'+id+'/2/19',{signal:AbortSignal.timeout(10000)});
+ const j=await r.json();console.log('VERSE',id,r.status,r.headers.get('access-control-allow-origin'),Object.keys(j.result||{}),j.result?.translation?.length)}catch{}
+}));
