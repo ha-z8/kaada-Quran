@@ -294,6 +294,7 @@ try{
  for(const width of [320,375,390,430,768,1280]){
   await page.setViewportSize({width,height:840});
   await open('#page/531');
+  await page.locator("#modeSelect").selectOption("mushaf");
   await page.locator('.madinah-ink .printed-surah').waitFor();
   assert.ok(await page.locator('.printed-line').evaluateAll(ls=>ls.every(l=>l.scrollWidth<=l.clientWidth+2)),'Fitted calligraphy at width '+width);
   await open('#home');
