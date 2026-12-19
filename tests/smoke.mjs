@@ -359,3 +359,12 @@ try{
  assert.deepEqual(errors,[],'No uncaught JavaScript errors');
  console.log('PASS: Quran safe Unicode 200 ayahs, PUA blocked, adhkar, daily tasbih, 21 requested reciters, search, offline, responsive');
 }finally{await browser.close();server.close()}
+if(process.env.GITHUB_ACTIONS){
+ const urls=[1,139,142,158,305,531,604].map(i=>'https://quran.kaada.website/fonts/qcf/QCF2'+String(i).padStart(3,'0')+'.ttf');
+ urls.push(...[1,2,3,55,114].map(s=>'https://quranenc.com/api/v1/translation/sura/arabic_moyassar/'+s));
+ for(const url of urls)try{
+  const r=await fetch(url,{signal:AbortSignal.timeout(12000)}),b=Buffer.from(await r.arrayBuffer());
+  const info=url.endsWith('.ttf')?b.subarray(0,4).toString('hex'):r.ok?JSON.parse(b).result?.length:'';
+  console.log('ASSET',url,r.status,r.headers.get('content-type'),b.length,info);
+ }catch(e){console.log('ASSET',url,e.message)}
+}
