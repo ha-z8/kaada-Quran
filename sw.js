@@ -38,16 +38,15 @@ self.addEventListener('fetch',event=>{
    if(!protectedAsset)return true;
    try{return await AssetIntegrity.verify(url.pathname,await response.clone().arrayBuffer())}catch{return false}
   }
-  if(request.cache!=='reload'){
-   const saved=await target.match(request);
-   if(await valid(saved))return saved;
-   if(saved)await target.delete(request);
-  }
+  const saved=await target.match(request);
+  const savedValid=await valid(saved);
+  if(saved&&!savedValid)await target.delete(request);
+  if(savedValid&&(request.cache!=='reload'||self.navigator.onLine===false))return saved;
   try{
    const response=await fetch(request);
    if(await valid(response)){try{await target.put(request,response.clone())}catch{}return response}
    if(protectedAsset&&response.ok)return new Response('Invalid content',{status:502});
    return response;
-  }catch{return Response.error()}
+  }catch{return savedValid?saved:Response.error()}
  })());
 });

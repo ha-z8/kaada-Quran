@@ -390,7 +390,10 @@ try{
  await recovered.close();
  await ctx.setOffline(true);
  await page.reload({waitUntil:'domcontentloaded'});
- await page.locator('.home-layout').waitFor({timeout:15000});
+ await page.locator('.home-layout').waitFor({timeout:15000}).catch(async err=>{
+  console.log('OFFLINE RELOAD',await page.locator('body').innerText(),errors,await page.evaluate(async()=>({controller:navigator.serviceWorker.controller?.scriptURL,keys:await caches.keys(),online:navigator.onLine})).catch(()=>null));
+  throw err;
+ });
  await page.locator('#homeGPS').click();
  await page.waitForFunction(()=>document.getElementById('prayerStatus').textContent.includes('جدة'),null,{timeout:7500});
  await page.locator('#homeGPSStop').click();
