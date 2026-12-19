@@ -6,8 +6,12 @@ import assert from 'node:assert/strict';
 
 const ROOT=process.cwd();
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.webmanifest':'application/manifest+json'};
+const firstAttempts=new Set();
 const server=http.createServer((req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1'),request=decodeURIComponent(u.pathname),file=path.resolve(ROOT,'.'+(request==='/'?'/index.html':request));
+ if(/^\/fonts\/qcf\/QCF24[0-1]\d\.ttf$/.test(request)&&!firstAttempts.has(request)){
+  firstAttempts.add(request);res.writeHead(502).end();return;
+ }
  if(!file.startsWith(ROOT+path.sep)){res.writeHead(403).end();return}
  fs.readFile(file,(err,data)=>{if(err){res.writeHead(404).end('Not found');return}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(data)});
 });
@@ -322,6 +326,7 @@ try{
  await open('#settings');await page.locator('#autoSaveContent').check();
  await page.waitForFunction(()=>document.querySelector('#offlineProgressText')?.textContent.includes('اكتمل حفظ هذه البيانات'),null,{timeout:150000});
  const counts=await page.evaluate(async()=>Promise.all(['quran-page-layout-v1','quran-tafsir-moyassar-v1','quran-prayer-calendar-v1','wird-qcf-v6'].map(async n=>(await(await caches.open(n)).keys()).length)));
+ assert.equal(firstAttempts.size,20,'Twenty failed font requests recover automatically');
  assert.deepEqual(counts,[604,114,12,604],'Full offline package cache inventory');
  await page.locator('#settingsMode').selectOption('mushaf');
  await open('#home');await page.evaluate(async()=>navigator.serviceWorker.ready);
@@ -359,12 +364,3 @@ try{
  assert.deepEqual(errors,[],'No uncaught JavaScript errors');
  console.log('PASS: Quran safe Unicode 200 ayahs, PUA blocked, adhkar, daily tasbih, 21 requested reciters, search, offline, responsive');
 }finally{await browser.close();server.close()}
-if(process.env.GITHUB_ACTIONS){
- const urls=[1,139,142,158,305,531,604].map(i=>'https://quran.kaada.website/fonts/qcf/QCF2'+String(i).padStart(3,'0')+'.ttf');
- urls.push(...[1,2,3,55,114].map(s=>'https://quranenc.com/api/v1/translation/sura/arabic_moyassar/'+s));
- for(const url of urls)try{
-  const r=await fetch(url,{signal:AbortSignal.timeout(12000)}),b=Buffer.from(await r.arrayBuffer());
-  const info=url.endsWith('.ttf')?b.subarray(0,4).toString('hex'):r.ok?JSON.parse(b).result?.length:'';
-  console.log('ASSET',url,r.status,r.headers.get('content-type'),b.length,info);
- }catch(e){console.log('ASSET',url,e.message)}
-}

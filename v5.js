@@ -305,33 +305,56 @@ function downloadQCFOffline(signal,progress=()=>{}){
  if(qcfDownloading)return qcfDownloading;
  qcfStop=false;
  const buttons=busy=>{if($('downloadQCF')){$('downloadQCF').disabled=busy;$('stopQCF').disabled=!busy}};
+ const show=t=>{if($('qcfProgress'))$('qcfProgress').textContent=t};
  buttons(true);
  qcfDownloading=(async()=>{
-  let done=0,errors=0,next=1;
-  const show=t=>{if($('qcfProgress'))$('qcfProgress').textContent=t};
+  let done=0,quota=false;
+  const stopped=()=>qcfStop||signal?.aborted||quota||!navigator.onLine;
+  const wait=async delay=>{for(let ms=0;ms<delay&&!stopped();ms+=250)await new Promise(resolve=>setTimeout(resolve,Math.min(250,delay-ms)))};
   try{
-   const cache=await caches.open(QCF_OFFLINE_CACHE),saved=new Set((await cache.keys()).map(r=>r.url));
-   async function worker(){
-    while(next<=604&&!qcfStop&&!signal?.aborted&&errors<8){
-     const u=new URL('./fonts/qcf/QCF2'+String(next++).padStart(3,'0')+'.ttf',location.href).href;
-     if(!saved.has(u)){
+   const cache=await caches.open(QCF_OFFLINE_CACHE);
+   const all=Array.from({length:604},(_,i)=>new URL('./fonts/qcf/QCF2'+String(i+1).padStart(3,'0')+'.ttf',location.href).href);
+   const notify=()=>{progress(done,604);show('حُفظ '+num(done)+' من ٦٠٤')};
+   // Each pass re-reads the inventory, including pages saved while reading.
+   for(let pass=0;pass<3;pass++){
+    const saved=new Set((await cache.keys()).map(r=>r.url));
+    const urls=all.filter(u=>!saved.has(u));
+    done=604-urls.length;notify();
+    if(!urls.length||stopped())break;
+    if(pass)await wait(2000*pass);
+    let next=0,backoffUntil=0,failures=0;
+    async function worker(){
+     while(next<urls.length&&!stopped()){
+      if(backoffUntil>Date.now())await wait(backoffUntil-Date.now());
+      if(stopped()||next>=urls.length)break;
+      const url=urls[next++];
       try{
        const timeout=AbortSignal.timeout(30000);
-       const r=await fetch(u,{signal:signal?AbortSignal.any([signal,timeout]):timeout});
-       if(!r.ok||!/(font|octet-stream|truetype)/i.test(r.headers.get('content-type')))throw Error('font');
-       const bytes=await r.clone().arrayBuffer();
-       if(bytes.byteLength<1000||new DataView(bytes).getUint32(0)!==65536)throw Error('ttf');
-       if(!await cache.match(u))await cache.put(u,r);
-      }catch{errors++;continue}
+       const response=await fetch(url,{cache:pass?'reload':'default',signal:signal?AbortSignal.any([signal,timeout]):timeout});
+       if(response.status===429||response.status===503){
+        const retry=Number(response.headers.get('Retry-After'))||3;
+        backoffUntil=Date.now()+Math.max(1000,retry*1000);
+       }
+       if(!response.ok)throw Error('font');
+       const bytes=await response.arrayBuffer();
+       if(bytes.byteLength<10000||new DataView(bytes).getUint32(0)!==65536)throw Error('ttf');
+       if(!await cache.match(url))await cache.put(url,new Response(bytes,{headers:{'Content-Type':'font/ttf'}}));
+       failures=0;
+       if(++done%5===0||done===604)notify();
+      }catch(e){
+       if(e.name==='QuotaExceededError'){quota=true;break}
+       if(++failures%5===0)backoffUntil=Math.max(backoffUntil,Date.now()+Math.min(failures*200,8000));
+      }
      }
-     if(++done%5===0||done===604){progress(done,604);show('حُفظ '+num(done)+' من ٦٠٤')}
     }
+    await Promise.all(Array.from({length:pass?2:3},worker));
    }
-   await Promise.all(Array.from({length:4},worker));
-   show(done===604?'حُفظت جميع خطوط الصفحات.':'الحفظ غير مكتمل. تحقق من الاتصال والمساحة ثم استكمل التنزيل.');
+   const keys=new Set((await cache.keys()).map(r=>r.url));
+   done=all.filter(u=>keys.has(u)).length;notify();
+   show(done===604?'حُفظت جميع خطوط الصفحات.':quota?'مساحة الجهاز المتاحة غير كافية.':'حُفظ '+num(done)+' من ٦٠٤. يمكنك استكمال الملفات الناقصة.');
   }catch{show('تعذّر الوصول إلى مساحة التخزين.')}
   return done;
- })().finally(()=>{buttons(false);qcfDownloading=null});
+ })().finally(()=>{buttons(false);qcfDownloading=null;OfflineKit.inspect()});
  return qcfDownloading;
 }
 const TASBIH_ITEMS=['سُبْحَانَ اللَّهِ','الْحَمْدُ لِلَّهِ','اللَّهُ أَكْبَرُ','لَا إِلَهَ إِلَّا اللَّهُ','أَسْتَغْفِرُ اللَّهَ','سُبْحَانَ اللَّهِ وَبِحَمْدِهِ'];
