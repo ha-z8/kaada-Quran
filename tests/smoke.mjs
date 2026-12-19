@@ -5,10 +5,14 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const ROOT=process.cwd();
-if(process.env.GITHUB_ACTIONS)await Promise.all(['https://kaada.website/','https://www.kaada.website/','https://quran.kaada.website/','https://kaada-quran.pages.dev/','https://qurancomplex.gov.sa/mushaf-printing','https://qurancomplex.gov.sa/kfgqpc-books-muyassarghareeb/','https://qurancomplex.gov.sa/mushaf-braille','https://qc-dev.qurancomplex.gov.sa/quran-audio-translations/','https://api.aladhan.com/v1/timings/19-12-2026?latitude=24.714&longitude=46.675&method=4&timezonestring=Asia%2FRiyadh&calendarMethod=UAQ','https://quranenc.com/api/v1/translations/list/?localization=ar'].map(async url=>{
- try{const r=await fetch(url,{signal:AbortSignal.timeout(12000)});
- const t=await r.text();console.log('PUBLIC CHECK',url,r.status,r.url,r.headers.get('server'),r.headers.get('access-control-allow-origin'),t.match(/<title>([^<]*)<\/title>/i)?.[1]?.slice(0,90)||t.slice(0,45),t.match(/v5.js\?v=[0-9.]+/)?.[0],t.match(/arabic_seraj.{0,120}/)?.[0])}catch(e){console.log('PUBLIC CHECK',url,e.cause?.code||e.message)}
-}));
+if(process.env.GITHUB_ACTIONS){
+ const dns=await import('node:dns/promises');
+ await Promise.all(['kaada.website','www.kaada.website','quran.kaada.website'].map(async host=>console.log('PUBLIC DNS',host,await dns.resolve4(host).catch(e=>e.code),await dns.resolveCname(host).catch(e=>e.code))));
+ await Promise.all(['https://kaada.website/','https://www.kaada.website/','https://kaada-pro.netlify.app/','https://quran.kaada.website/','https://qurancomplex.gov.sa/mushaf-computer-publishing','https://qurancomplex.gov.sa/mushaf-desktop-publishing','https://qurancomplex.gov.sa/fonts','https://qurancomplex.gov.sa/quran-dev/','https://fonts.qurancomplex.gov.sa/','https://api.aladhan.com/v1/calendar/2026/12?latitude=24.714&longitude=46.675&method=4&timezonestring=Asia%2FRiyadh&calendarMethod=UAQ'].map(async url=>{
+ try{const r=await fetch(url,{signal:AbortSignal.timeout(15000)});
+ const t=await r.text();console.log('PUBLIC CHECK',url,r.status,r.url,r.headers.get('server'),t.match(/<title>([^<]*)<\/title>/i)?.[1]?.slice(0,90)||t.slice(0,45))}catch(e){console.log('PUBLIC CHECK',url,e.cause?.code||e.message)}
+ }));
+}
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=http.createServer((req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1'),request=decodeURIComponent(u.pathname),file=path.resolve(ROOT,'.'+(request==='/'?'/index.html':request));
