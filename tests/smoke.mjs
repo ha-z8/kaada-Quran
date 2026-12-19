@@ -85,13 +85,20 @@ try{
  assert.equal(await page.locator('#qiblaCity').inputValue(),'الرياض');
  assert.deepEqual(await page.evaluate(()=>[SaudiData.rows.length,SaudiData.rows.filter(p=>p[5]===1).length,SaudiData.rows.filter(p=>p[5]===2).length]),[4583,141,13]);
  assert.ok(await page.evaluate(()=>Math.abs(SaudiLocation.declination(24.7,46.7,new Date('2026-12-19'))-3.085)<.05));
+ // Emulate permission and sensor data, independently of the runner's hardware.
+ await page.evaluate(()=>{
+  Object.defineProperty(window,'DeviceOrientationEvent',{configurable:true,value:{requestPermission:async()=>'granted'}});
+ });
  await page.locator('#liveNorth').click();
- const north=await page.evaluate(()=>{
+ await page.locator('#liveNorth').filter({hasText:'العودة للرسم الثابت'}).waitFor({timeout:3000});
+ const reading=await page.evaluate(()=>{
   const send=dir=>window.dispatchEvent(Object.assign(new Event('deviceorientation'),{webkitCompassHeading:dir,webkitCompassAccuracy:4,beta:0,gamma:0}));
   send(359);send(1);
-  return parseFloat(document.getElementById('northDial').style.transform.slice(7))+(SaudiLocation.declination(24.7136,46.6753)||0);
+  const style=document.getElementById('northDial').style.transform;
+  return {style,rotation:screen.orientation?.angle??window.orientation??0,offset:SaudiLocation.declination(24.7136,46.6753)||0,note:document.getElementById('headingInfo').textContent};
  });
- assert.ok(Math.abs(((north+540)%360)-180)<1,'Heading wraps across north and applies declination');
+ const adjusted=parseFloat(reading.style.slice(7))+reading.rotation+reading.offset;
+ assert.ok(Math.abs(((adjusted+540)%360)-180)<1,'Heading wraps across north and applies declination '+JSON.stringify(reading));
  await page.locator('#liveNorth').click();
  await ctx.setGeolocation({latitude:21.5433,longitude:39.1728,accuracy:10});
  await page.waitForFunction(()=>document.getElementById('qiblaCity').value==='جدة',null,{timeout:7500});
