@@ -31,6 +31,9 @@
     },
     "files": [
       "index.html",
+      "404.html",
+      "errors.js",
+      "locations.js",
       "v5.js",
       "reading.js",
       "v5.css",

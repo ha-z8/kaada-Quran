@@ -27,7 +27,6 @@ try{
  // Register external fixtures before service worker activation, and verify the requested verse.
  let tafsirRequests=0;
  await ctx.route('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255',route=>{tafsirRequests++;return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:{sura:'2',aya:'255',translation:'TEST FIXTURE ONLY',footnotes:''}}})});
- await ctx.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{const date=new URL(route.request().url()).pathname.split('/').pop();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}})});
  await open('');
  await page.locator('.prayer-hour strong').first().waitFor();
  await page.locator('.home-layout').waitFor();
@@ -83,6 +82,16 @@ try{
  await page.locator('#qiblaGPS').click();
  await page.waitForFunction(()=>document.querySelector('#placeName').textContent.includes('موقع الجهاز'));
  assert.match(await page.locator('#qiblaNeedle').getAttribute('style'),/rotate\(24/);
+ assert.equal(await page.locator('#qiblaCity').inputValue(),'الرياض');
+ assert.deepEqual(await page.evaluate(()=>[SaudiData.rows.length,SaudiData.rows.filter(p=>p[5]===1).length,SaudiData.rows.filter(p=>p[5]===2).length]),[4583,141,13]);
+ assert.ok(await page.evaluate(()=>Math.abs(SaudiLocation.declination(24.7,46.7,new Date('2026-12-19'))-3.085)<.05));
+ await ctx.setGeolocation({latitude:21.5433,longitude:39.1728,accuracy:10});
+ await page.waitForFunction(()=>document.getElementById('qiblaCity').value==='جدة',null,{timeout:7500});
+ assert.equal(await page.evaluate(()=>PrayerView.currentPreference().label),'جدة');
+ await ctx.setGeolocation({latitude:21.422487,longitude:39.826206,accuracy:15});
+ await page.waitForFunction(()=>document.getElementById('qiblaNeedle').hidden,null,{timeout:7500});
+ await ctx.setGeolocation({latitude:24.7136,longitude:46.6753,accuracy:15});
+ await page.waitForFunction(()=>document.getElementById('qiblaCity').value==='الرياض',null,{timeout:7500});
  await open('#library');
  assert.equal(await page.locator('.surah-card').count(),114,'114 surahs visible in dedicated index');
  await page.locator('[data-index=juz]').click();assert.equal(await page.locator('.surah-card').count(),30);
@@ -144,9 +153,9 @@ try{
  await open('#prayer');
  await page.locator('.prayer-hour strong').first().waitFor();
  assert.equal(await page.locator('.prayer-row').count(),6,'Prayer time fixture rows');
- assert.equal(await page.locator('.prayer-hour strong').nth(3).innerText(),'3:00','12-hour Asr display');
+ assert.match(await page.locator('.prayer-hour strong').nth(3).innerText(),/^[1-4]:[0-5]\d$/,'12-hour Asr display');
+ assert.equal(await page.evaluate(()=>PrayerView.currentPreference().city),'الخرج');
  assert.equal(await page.locator('.prayer-hour small').nth(3).innerText(),'م');
- await ctx.unroute('https://api.aladhan.com/v1/timingsByCity/**');
  await open('#quran/2/19');
  assert.equal(await page.locator('body').getAttribute('data-paper'),'night');
  await page.locator('.quran-text.madinah-ink #ayah-2-19').click();
@@ -276,16 +285,16 @@ try{
  await page.locator('#settingsMode').selectOption('plain');
  await open('#fatwa');await page.locator('.fatwa-card').first().waitFor();assert.equal(await page.locator('.fatwa-card').count(),34);await page.locator('#fatwaScholar').selectOption('ابن عثيمين');assert.equal(await page.locator('.fatwa-card').count(),9);await page.locator('#fatwaSearch').fill('zzzz-no-result');assert.equal(await page.locator('.fatwa-card').count(),0);
  await open('#adhkar');await page.locator('[data-devotion="riyadh"]').click();assert.equal(await page.locator('[data-extra]').count(),6);
- await open('#sources');await page.locator('.sources-grid a').first().waitFor();await page.locator('#extraSources').waitFor();assert.equal(await page.locator('#studySources').count(),1);assert.equal(await page.locator('#rotationSources').count(),1);assert.match(await page.locator('.footer-credit').innerText(),/هزاع الهزاع/);
+ await open('#sources');await page.locator('.sources-grid article').first().waitFor();await page.locator('#extraSources').waitFor();assert.equal(await page.locator('#studySources').count(),1);assert.equal(await page.locator('#rotationSources').count(),1);assert.match(await page.locator('.footer-credit').innerText(),/هزاع الهزاع/);
+ assert.equal(await page.locator('#content a').count(),0);
+ for(const [hash,code] of [['#page/605','404'],['#quran/2/287','404'],['#missing','404'],['#error/503','503'],['#error/526','526']]){
+  await open(hash);await page.locator('[data-error="'+code+'"]').waitFor({timeout:4500});
+ }
  // The end of the year checks that tomorrow is a different calendar date.
  const night=await ctx.newPage();
- await night.clock.setFixedTime(new Date('2026-12-31T16:35:00Z'));
- await night.route('https://api.aladhan.com/v1/timingsByCity/**',route=>{
-  const date=new URL(route.request().url()).pathname.split('/').pop();
-  return route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:{date:{gregorian:{date}},timings:{Fajr:date==='01-01-2027'?'05:17':'05:15',Sunrise:'06:20',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}}});
- });
+ await night.clock.setFixedTime(new Date('2026-12-31T15:50:00Z'));
  await night.goto(BASE+'/');
- await night.locator('#nextPrayer').filter({hasText:'5:17'}).waitFor();
+ await night.locator('#nextPrayer').filter({hasText:'5:11'}).waitFor();
  assert.match(await night.locator('#nextPrayer').innerText(),/فجر الغد/);
  assert.match(await night.locator('#nextPrayer').innerText(),/إقامة العشاء/);
  assert.equal(await night.locator('.iqama-hour bdi').count(),5);
@@ -295,7 +304,7 @@ try{
  await night.clock.setFixedTime(new Date('2026-12-31T21:05:00Z'));
  await night.evaluate(()=>location.hash='prayer');
  await night.locator('.prayer-hour strong').first().waitFor();
- assert.match(await night.locator('[data-prayer="Fajr"] .iqama-hour').innerText(),/5:36/);
+ assert.match(await night.locator('[data-prayer="Fajr"] .iqama-hour').innerText(),/5:30/);
  assert.doesNotMatch(await night.locator('#nextPrayer').innerText(),/الغد/);
  await night.close();
  await open('#library');
@@ -322,7 +331,6 @@ try{
  // Full offline package test: actual local page JSON, explicit external fixtures (not real prayer or tafsir content).
  const q=JSON.parse(fs.readFileSync(path.join(ROOT,'data/quran.json'),'utf8'));
  await ctx.route('https://quranenc.com/api/v1/translation/sura/arabic_moyassar/**',route=>{const s=Number(new URL(route.request().url()).pathname.split('/').pop());return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:q[s-1].verses.map(v=>({sura:String(s),aya:String(v.id),translation:'TEST FIXTURE ONLY '+s+':'+v.id,footnotes:''}))}})});
- await ctx.route('https://api.aladhan.com/v1/calendarByCity/**',route=>{const u=new URL(route.request().url()),[y,m]=u.pathname.split('/').slice(-2).map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:Array.from({length:days},(_,i)=>({date:{gregorian:{date:String(i+1).padStart(2,'0')+'-'+String(m).padStart(2,'0')+'-'+y}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}))}})});
  await open('#settings');await page.locator('#autoSaveContent').check();
  await page.waitForFunction(()=>document.querySelector('#offlineProgressText')?.textContent.includes('اكتمل حفظ هذه البيانات'),null,{timeout:150000}).catch(async err=>{
   console.log('OFFLINE STATE',await page.locator('#offlineProgressText').textContent(),firstAttempts.size,errors);

@@ -50,71 +50,97 @@ const WorshipTools=(()=>{
   const [s,a]=W.state.qcfIndex?.firstByPage?.[page]||[];
   if(s&&a){W.state.last={s,a};W.save('last',{s,a})}
  }
- // Approximate city centres are used only for manual direction calculations.
- const cities={'الطائف':[21.2703,40.4158],'الرياض':[24.7136,46.6753],'مكة المكرمة':[21.39,39.86],'المدينة المنورة':[24.5247,39.5692],'جدة':[21.5433,39.1728],'الدمام':[26.4207,50.0888],'أبها':[18.22,42.5],'تبوك':[28.38,36.57],'الحريق':[23.63,46.51],'بريدة':[26.36,43.97],'حائل':[27.52,41.69],'جازان':[16.89,42.55],'نجران':[17.49,44.13],'سكاكا':[29.97,40.21],'عرعر':[30.98,41.04],'الخرج':[24.15,47.31],'الأحساء':[25.38,49.59],'الخبر':[26.28,50.21],'القطيف':[26.52,50.01],'ينبع':[24.09,38.06],'الجبيل':[27.01,49.66],'الباحة':[20.01,41.47],'القريات':[31.33,37.34],'حفر الباطن':[28.43,45.96]};
- function bearing(lat,lon){const r=Math.PI/180,p=lat*r,k=21.422487*r,d=(39.826206-lon)*r;return (Math.atan2(Math.sin(d),Math.cos(p)*Math.tan(k)-Math.sin(p)*Math.cos(d))/r+360)%360}
- async function locate(){
-  if(!window.isSecureContext||!navigator.geolocation)throw Error('خدمة الموقع غير متاحة. افتح الموقع باتصال آمن أو اختر مدينتك.');
-  const attempt=precise=>new Promise((resolve,reject)=>navigator.geolocation.getCurrentPosition(p=>resolve(p.coords),reject,{timeout:precise?14000:8000,maximumAge:precise?0:300000,enableHighAccuracy:precise}));
-  try{
-   const c=await attempt(false).catch(e=>{if(e.code===1)throw e;return attempt(true)});
-   if(!Number.isFinite(c.latitude)||!Number.isFinite(c.longitude))throw Error();
-   return {lat:c.latitude,lon:c.longitude,accuracy:c.accuracy};
-  }catch(e){
-   throw Error(e.code===1?'إذن الموقع مغلق. اسمح للموقع من إعدادات المتصفح وفعّل خدمات الموقع في خصوصية النظام، أو اختر المدينة.':'تعذّر الحصول على الموقع. فعّل خدمات الموقع وشبكة Wi-Fi أو اختر المدينة يدويًا.');
-  }
+ function bearing(lat,lon){
+  const r=Math.PI/180,p=lat*r,k=21.422487*r,d=(39.826206-lon)*r;
+  return (Math.atan2(Math.sin(d),Math.cos(p)*Math.tan(k)-Math.sin(p)*Math.cos(d))/r+360)%360;
  }
+ const delta=(a,b)=>((a-b+540)%360)-180;
  let stopCompass=()=>{};
  function qibla(){
   stopCompass();
-  const root=document.getElementById('content'),p=PrayerView.currentPreference();
-  root.innerHTML='<section class="tool-card qibla-card"><div class="section-head"><h2>اتجاه القبلة</h2><span class="tag">نحو الكعبة</span></div>'+
-   '<div class="qibla-view"><div><div class="direction-ring" aria-hidden="true"><div id="northDial"><b>شمال</b><b>شرق</b><b>جنوب</b><b>غرب</b><div id="qiblaNeedle"><i></i></div></div></div><h3 id="qiblaResult"></h3><p id="placeName"></p></div>'+
-   '<div class="qibla-fields"><label>المدينة<select id="qiblaCity"><option value="">اختر المدينة</option>'+Object.keys(cities).map(c=>'<option>'+c+'</option>').join('')+'</select></label>'+
-   '<button class="btn primary" id="qiblaGPS">'+uiIcon('location')+' تحديد موقعي</button><p class="muted" id="qiblaStatus" role="status"></p>'+
-   '<details><summary>إدخال إحداثيات مكان آخر</summary><form id="coords"><label>خط العرض<input class="input" name="lat" id="qiblaLat" type="number" required min="-90" max="90" step="any"></label><label>خط الطول<input class="input" type="number" name="lon" required min="-180" max="180" step="any"></label><button id="qiblaManual" class="btn">حساب الاتجاه</button></form></details>'+
-   '<p class="muted">على الكمبيوتر، وجّه أعلى الرسم نحو الشمال الجغرافي بمساعدة خريطة، واتبع السهم. الزاوية مع عقارب الساعة. داخل مكة استخدم إحداثيات مكانك.</p>'+
-   '<button id="liveNorth" class="btn">'+uiIcon('qibla')+' بوصلة الجهاز</button><p id="headingInfo" class="muted" role="status"></p></div></div></section>';
-  const city=document.getElementById('qiblaCity'),status=document.getElementById('qiblaStatus'),needle=document.getElementById('qiblaNeedle'),dial=document.getElementById('northDial'),info=document.getElementById('headingInfo'),live=document.getElementById('liveNorth'),gps=document.getElementById('qiblaGPS');
-  let serial=0,active=false,timer;
-  function show(lat,lon,label){
-   ++serial;gps.disabled=false;status.textContent='';
-   const angle=bearing(lat,lon),near=Math.hypot(lat-21.422487,lon-39.826206)<.001;
+  const el=id=>document.getElementById(id),p=PrayerView.currentPreference();
+  el('content').innerHTML='<section class="tool-card qibla-card"><div class="section-head"><h2>اتجاه القبلة</h2><span class="tag">من الشمال الجغرافي</span></div>'+
+   '<div class="qibla-view"><div><div class="direction-ring" aria-hidden="true"><div id="northDial"><b>شمال</b><b>شرق</b><b>جنوب</b><b>غرب</b><div id="qiblaNeedle" hidden><i></i></div></div></div><h3 id="qiblaResult"></h3><p id="placeName"></p><p id="qiblaRange" class="muted"></p>'+
+   '<button id="liveNorth" class="btn">'+uiIcon('qibla')+' بوصلة الجهاز</button><p id="headingInfo" class="muted" role="status"></p></div>'+
+   '<div class="qibla-fields"><div class="geo-bar"><button class="btn primary" id="qiblaGPS">'+uiIcon('location')+' موقعي الحالي</button><button class="btn small" id="stopQibla" hidden>إيقاف التحديث</button><small id="qiblaStatus" role="status"></small></div>'+
+   '<p class="muted">يحدّث موقعك القبلة والمواقيت مع تنقّلك ما دامت الصفحة مفتوحة. لتجربة مكان آخر هنا فقط، اختره من الدليل.</p>'+
+   SaudiLocation.picker('qiblaCity')+'<button class="btn" id="cityBearing">عرض اتجاه المدينة</button>'+
+   '<details><summary>تحديد نقطة بالإحداثيات</summary><form id="coords"><label>خط العرض<input class="input" name="lat" id="qiblaLat" type="number" required min="-90" max="90" step="any"></label><label>خط الطول<input class="input" type="number" name="lon" required min="-180" max="180" step="any"></label><button id="qiblaManual" class="btn">حساب الاتجاه</button></form></details>'+
+   '<details open><summary>كيف أحدد الاتجاه؟</summary><p class="muted">في الرسم الثابت، طابق أعلى الدائرة مع الشمال الجغرافي. الزاوية مع عقارب الساعة. على الهاتف ضع الجهاز أفقيًا بعيدًا عن المعادن وحرّكه على شكل ٨ للمعايرة.</p>'+
+   '<label><input type="checkbox" id="magnetic" checked> تصحيح الشمال المغناطيسي</label><p id="magNote" class="muted"></p></details></div></div></section>';
+  const needle=el('qiblaNeedle'),dial=el('northDial'),status=el('qiblaStatus'),info=el('headingInfo'),live=el('liveNorth'),mag=el('magnetic');
+  let preview=false,active=false,timer,headingValue=null,angle,offset=null;
+  const picker=SaudiLocation.bind('qiblaCity',manual);
+  function show(lat,lon,label,accuracy=0,cityOnly=false){
+   angle=bearing(lat,lon);
+   const metres=SaudiLocation.distance(lat,lon,21.422487,39.826206);
+   const blocked=metres<30||accuracy>metres*.17||cityOnly&&metres<10000;
+   needle.hidden=blocked;live.disabled=blocked;if(blocked)stopCompass();
+   needle.style.transform='rotate('+angle+'deg)';
    const point=['الشمال','الشمال الشرقي','الشرق','الجنوب الشرقي','الجنوب','الجنوب الغربي','الغرب','الشمال الغربي'][Math.round(angle/45)%8];
-   needle.hidden=near;needle.style.transform='rotate('+angle+'deg)';
-   document.getElementById('qiblaResult').textContent=near?'أنت بجوار الكعبة، اتبع الاتجاه الموضعي':n(Math.round(angle*10)/10%360)+'° · '+point;
-   document.getElementById('placeName').textContent=label;
-   document.querySelector('#coords [name=lat]').value=lat;document.querySelector('#coords [name=lon]').value=lon;
+   el('qiblaResult').textContent=blocked?(metres<30?'بجوار الكعبة · اتّبع العلامات المحلية':'يلزم تحديد موقع أدق'):(angle%360).toLocaleString('ar-SA',{maximumFractionDigits:1})+'° · '+point;
+   el('placeName').textContent=label;
+   el('qiblaRange').textContent=blocked?'لا تكفي نقطة المدينة أو دقة الموقع لتحديد الاتجاه هنا.':(metres>=1000?n(Math.round(metres/1000))+' كم':n(Math.round(metres))+' م')+' تقريبًا إلى الكعبة'+(accuracy>500?' · دقة الموقع منخفضة':'');
+   el('coords').elements.lat.value=lat;el('coords').elements.lon.value=lon;
+   offset=SaudiLocation.declination(lat,lon);
+   mag.disabled=offset===null;
+   el('magNote').textContent=offset===null?'التصحيح غير متاح لهذا المكان أو التاريخ. استخدم الشمال الجغرافي.':'الانحراف المحلي '+Math.abs(offset).toFixed(1)+'° '+(offset>=0?'شرقًا':'غربًا')+' وفق WMM2025. ألغِ التصحيح إذا كان الحساس يعطي الشمال الجغرافي.';
   }
-  city.onchange=()=>{if(Object.hasOwn(cities,city.value))show(...cities[city.value],city.value+' · اتجاه تقريبي من وسط المدينة')};
-  if(Number.isFinite(p.lat)&&Number.isFinite(p.lon))show(p.lat,p.lon,'الموقع المحفوظ للمواقيت');
-  else if(Object.hasOwn(cities,p.city)){city.value=p.city;city.onchange()}
-  else{needle.hidden=true;status.textContent='اختر مدينة أو حدّد موقعك لحساب القبلة.'}
-  document.getElementById('coords').onsubmit=e=>{e.preventDefault();city.value='';show(e.target.elements.lat.valueAsNumber,e.target.elements.lon.valueAsNumber,'الإحداثيات المحددة')};
-  gps.onclick=async()=>{
-   const request=++serial;gps.disabled=true;status.textContent='جارٍ تحديد موقعك…';
-   try{const c=await locate();if(request!==serial||!gps.isConnected)return;city.value='';show(c.lat,c.lon,'موقع الجهاز · دقة تقريبية '+n(Math.ceil(c.accuracy))+' م')}
-   catch(e){if(request===serial)status.textContent=e.message}finally{if(request===serial)gps.disabled=false}
-  };
+  function manual(place){
+   if(!place){status.textContent='اختر موقعًا من نتائج البحث.';return}
+   preview=true;picker.set(place);show(place.lat,place.lon,place.name+' · تقدير من مركز المدينة',0,true);
+   status.textContent='معاينة للقبلة فقط. للعودة اضغط «موقعي الحالي».';
+  }
+  el('cityBearing').onclick=()=>manual(picker.get());
+  el('coords').onsubmit=e=>{e.preventDefault();preview=true;picker.set(null);show(e.target.elements.lat.valueAsNumber,e.target.elements.lon.valueAsNumber,'الإحداثيات المحددة');status.textContent='معاينة بالإحداثيات'};
+  const place=PrayerView.placeFor(p);picker.set(place);
+  if(p.city&&place)show(place.lat,place.lon,place.name+' · تقدير من مركز المدينة',0,true);
+  else if(Number.isFinite(p.lat))show(p.lat,p.lon,(p.label||'')+' · آخر موقع محفوظ',80);
+  el('qiblaGPS').onclick=()=>{preview=false;picker.set(null);SaudiLocation.start()};
+  el('stopQibla').onclick=()=>{PrayerView.stopTracking();status.textContent='تم إيقاف التحديث التلقائي.'};
+  SaudiLocation.listen((fix,message,running)=>{
+   el('stopQibla').hidden=!running&&!PrayerView.currentPreference().auto;
+   if(preview)return;
+   status.textContent=message;
+   if(fix){
+    if(!picker.editing())picker.set(fix.place);
+    show(fix.lat,fix.lon,'موقع الجهاز'+(fix.place?' · '+fix.place.name:''),fix.accuracy);
+   }
+  });
   function heading(e){
-   const dir=Number.isFinite(e.webkitCompassHeading)?e.webkitCompassHeading:e.absolute&&Number.isFinite(e.alpha)?360-e.alpha:null;
-   if(dir===null||!active)return;
-   clearTimeout(timer);dial.style.transform='rotate('+(-dir+(screen.orientation?.angle||0))+'deg)';
-   info.textContent='ضع الجهاز أفقيًا بعيدًا عن المعادن. اتجاه المستشعر تقريبي وقد يعتمد على الشمال المغناطيسي.';
+   if(!active)return;
+   const apple=Number.isFinite(e.webkitCompassHeading);
+   if(!apple&&(!(e.absolute||e.type==='deviceorientationabsolute')||!Number.isFinite(e.alpha)))return;
+   if(Math.abs(e.beta)>40||Math.abs(e.gamma)>40||apple&&(e.webkitCompassAccuracy<0||e.webkitCompassAccuracy>25)){
+    dial.style.transform='';headingValue=null;info.textContent='رسم ثابت · ضع الجهاز أفقيًا وأعد معايرة البوصلة.';return;
+   }
+   clearTimeout(timer);
+   const rotation=screen.orientation?.angle??window.orientation??0;
+   const dir=((apple?e.webkitCompassHeading:360-e.alpha)+rotation+(mag.checked&&offset!==null?offset:0)+360)%360;
+   headingValue=headingValue===null?dir:(headingValue+.32*delta(dir,headingValue)+360)%360;
+   dial.style.transform='rotate('+(-headingValue)+'deg)';
+   const diff=delta(angle,headingValue);
+   info.textContent=Math.abs(diff)<4?'أعلى الجهاز باتجاه القبلة تقريبًا':('استدر '+(diff>0?'يمينًا':'يسارًا')+' نحو '+n(Math.round(Math.abs(diff)))+'°');
+   timer=setTimeout(fallback,6500);
   }
-  stopCompass=()=>{active=false;clearTimeout(timer);for(const k of ['deviceorientationabsolute','deviceorientation'])window.removeEventListener(k,heading);dial.style.transform='';info.textContent='';live.textContent='بوصلة الجهاز'};
+  const fallback=()=>{stopCompass();info.textContent='لم تصل قراءة مستقرة. استخدم الرسم الثابت من الشمال.'};
+  stopCompass=()=>{
+   active=false;headingValue=null;clearTimeout(timer);
+   for(const k of ['deviceorientationabsolute','deviceorientation'])window.removeEventListener(k,heading);
+   dial.style.transform='';info.textContent='';live.textContent='بوصلة الجهاز';
+  };
+  mag.onchange=()=>{headingValue=null};
   live.onclick=async()=>{
    if(active){stopCompass();return}
-   const fallback='لم تصل قراءة موثوقة من الحساس. استخدم الرسم الثابت من الشمال.';
    try{
     if(!window.DeviceOrientationEvent)throw Error();
-    if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission()!=='granted')throw Error();
-    if(!live.isConnected)return;
+    if(typeof DeviceOrientationEvent.requestPermission==='function'&&await DeviceOrientationEvent.requestPermission(true)!=='granted')throw Error();
+    if(!live.isConnected||live.disabled)return;
     active=true;live.textContent='العودة للرسم الثابت';info.textContent='بانتظار قراءة البوصلة…';
     for(const k of ['deviceorientationabsolute','deviceorientation'])window.addEventListener(k,heading);
-    timer=setTimeout(()=>{stopCompass();info.textContent=fallback},4500);
-   }catch{info.textContent=fallback}
+    timer=setTimeout(fallback,6000);
+   }catch{fallback()}
   };
  }
- return {plan,inline,advance,qibla,bearing,locate,cities,leave:()=>stopCompass()};
+ return {plan,inline,advance,qibla,bearing,leave:()=>stopCompass()};
 })();

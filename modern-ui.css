@@ -329,3 +329,25 @@ body[data-paper=paper] .quran-page{box-shadow:none}
  #studyLookup :is(label:last-of-type,button){grid-column:1/-1}
  .quick-study small{display:block;margin:4px 18px 0}
 }
+/* Location and true north */
+#northDial,#qiblaNeedle{direction:ltr}
+#northDial b{direction:rtl}
+.qibla-fields label:has(#magnetic){display:flex;align-items:center}
+.qibla-fields #magnetic{width:20px;height:20px;accent-color:var(--green)}
+.geo-bar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:10px 0}
+.geo-bar small{font-size:13px;line-height:1.8;flex:1 1 160px}
+.geo-bar .btn[hidden],#qiblaNeedle[hidden],.place-results[hidden]{display:none!important}
+.prayer-compact .geo-bar .btn{background:#ffffff14;border-color:#ffffff33;color:#fff}
+.prayer-compact .geo-bar small{color:#eff7f1}
+.place-picker{display:grid;grid-template-columns:1fr 1.3fr;gap:10px;min-width:0;margin:12px 0}
+.place-picker label{min-width:0;display:grid;gap:5px;text-align:start;font-size:14px}
+.place-picker .input{height:48px;min-width:0;width:100%;font-size:16px}
+.place-results{grid-column:1/-1;max-height:230px;overflow:auto;overscroll-behavior:contain;border-radius:14px;border:1px solid var(--line);padding:6px;background:var(--surface)}
+.place-results button{width:100%;background:transparent;color:var(--ink);font-size:16px;text-align:start;border:none;border-radius:9px;display:flex;justify-content:space-between;flex-wrap:wrap;padding:11px;gap:4px;cursor:pointer}
+.place-results button:hover,.place-results button:focus{background:var(--pale)}
+.place-results small{color:var(--muted);font-size:12px}
+#qiblaResult,#headingInfo{color:var(--green);margin:10px auto}
+#placeName,#qiblaRange{margin:6px 0 12px}
+.location-settings .geo-bar{padding:12px;border-radius:14px;background:var(--pale)}
+.dhikr-ref{line-height:2;overflow-wrap:anywhere}
+@media(max-width:540px){.place-picker{grid-template-columns:1fr}.geo-bar small{font-size:12px}.geo-bar .btn{min-height:42px}.qibla-fields{margin-top:12px}}

@@ -27,6 +27,7 @@ function look(){
 }
 function head(){
  const info={
+ error:['تعذّر عرض الصفحة',''],
  home:['منصة القرآن الكريم',''],rotation:['مختارات الرئيسية',''],library:['المصحف الشريف','فهرس السور'],plan:['خطة الختمة',''],qibla:['اتجاه القبلة',''],
  quran:['المصحف الشريف','المصحف الشريف'],
  adhkar:['الأذكار وحصن المسلم','حصن المسلم مع العدادات والمراجع'],
@@ -51,11 +52,22 @@ function go(view,s,a){
  window.scrollTo(0,0);
 }
 function route(){
- WorshipTools.leave();
+ try{routeView()}catch(e){console.error(e);state.view='error';SiteErrors.show('runtime')}
+}
+function routeView(){
+ WorshipTools.leave();SaudiLocation.listen(null);
  window.scrollTo(0,0);
  document.body.classList.remove('reading-focus');closeMoreMenu();closeDrawer();
  const integer=(n,fallback,min,max)=>Math.max(min,Math.min(max,Math.trunc(Number(n)||fallback)));
  const parts=location.hash.slice(1).split('/'),v=parts[0];
+ const valid=(value,limit)=>/^\d+$/.test(value)&&+value>=1&&+value<=limit;
+ const missing=(v==='page'&&(parts.length!==2||!valid(parts[1],604)))||
+  (v==='quran'&&(parts.length>3||parts.length>1&&!valid(parts[1],114)||parts.length>2&&!valid(parts[2],surah(+parts[1])?.verses.length)))||
+  (v==='settings'&&parts.length>1&&(parts.length>2||!['prayerSettings','iqamaPrefs','offlineSettings'].includes(parts[1])))||
+  (parts.length>1&&!['page','quran','settings','sources','error'].includes(v));
+ if(missing||v==='error'){
+  state.view='error';state.errorCode=missing?'404':parts[1];render();return;
+ }
  if(v==='page'){
   state.view='quran';state.page=integer(parts[1],1,1,604);
   const exact=state.qcfIndex?.firstByPage?.[state.page-1];const first=state.pages[state.page][0];state.surah=exact?.[0]||first?.s||1;state.ayah=exact?.[1]||first?.id||1;
@@ -63,7 +75,8 @@ function route(){
   state.view='quran';state.surah=integer(parts[1],state.last.s||1,1,114);
   state.ayah=integer(parts[2],1,1,surah(state.surah)?.verses.length||1);
   state.page=printedPage(state.surah,state.ayah);
- }else state.view=['home','library','plan','qibla','adhkar','audio','saved','tasbih','settings','sources','prayer','rotation','fatwa','storage'].includes(v)?v:'home';
+ }else state.view=['home','library','plan','qibla','adhkar','audio','saved','tasbih','settings','sources','prayer','rotation','fatwa','storage'].includes(v)?v:v?'error':'home';
+ if(state.view==='error')state.errorCode='404';
  render();
  if(v==='settings'&&['prayerSettings','iqamaPrefs','offlineSettings'].includes(parts[1]))requestAnimationFrame(()=>$(parts[1])?.scrollIntoView({block:'start'}));
  if(state.view==='quran'&&v==='quran'){const key='ayah-'+state.surah+'-'+state.ayah;requestAnimationFrame(()=>{const node=$(key);if(node&&state.view==='quran'&&state.ayah>1)node.scrollIntoView({block:'center',behavior:'auto'})})}
@@ -71,6 +84,7 @@ function route(){
 function render(){
  if(!state.quran.length||!state.hisn.length)return;
  refreshCounts();look();head();document.body.dataset.screen=state.view;
+ if(state.view==='error')return SiteErrors.show(state.errorCode);
  if(state.view==='home'){renderHome();PrayerView.render('homePrayer');CalendarView.render('homeCalendar');DailyDevotion.render();}
  if(state.view==='library')Reading.index();
  if(state.view==='rotation')DailyDevotion.manage();
@@ -115,18 +129,9 @@ function qSuggestions(){
  list.hidden=false;field.setAttribute('aria-expanded','true');
 }
 
-function complexServices(){
- const services=[
-  ['مصحف المدينة','المصاحف المطبوعة','mushaf-printing'],
-  ['النشر الحاسوبي','مصحف المدينة على الحاسب','mushaf-computer-publishing'],
-  ['المصحف بطريقة برايل','القراءة بالنقط البارز','mushaf-braille'],
-  ['النشر المكتبي','أدوات إدراج النص القرآني','mushaf-desktop-publishing']
- ];
- return '<section class="home-section complex"><div class="section-head"><h2>مجمع الملك فهد لطباعة المصحف الشريف</h2><small>خدمات خارجية</small></div><div class="complex-links">'+services.map(([name,detail,url])=>'<a href="'+(url.startsWith('https:')?url:'https://qurancomplex.gov.sa/'+url)+'" target="_blank" rel="noopener noreferrer"><strong>'+name+' ↗</strong><small>'+detail+'</small></a>').join('')+'</div></section>';
-}
 function renderHome(){
  const tile=(id,title,sub,attr='data-go')=>'<button class="feature" '+attr+'="'+id+'"><span class="feature-icon">'+uiIcon(id)+'</span><span class="feature-label"><strong>'+title+'</strong><small>'+sub+'</small></span><span class="tile-arrow">'+uiIcon('chevron')+'</span></button>';
- $('content').innerHTML='<div class="home-layout new-home"><section class="home-masthead"><div class="masthead-heading"><div><span class="overline">منصة القرآن الكريم</span><h1>وردك اليومي</h1></div><div class="masthead-date" id="homeDateLine"></div></div><div id="homePrayer"></div></section><section class="home-calendar-wrap" id="homeCalendar"></section><div class="home-featured"><section class="resume-card"><div class="resume-info"><span class="overline">المصحف الشريف</span><h2>سورة '+esc(surah(state.last.s).name)+'</h2><p>آخر موضع محفوظ · الآية '+num(state.last.a)+'</p><div class="resume-buttons"><button class="btn primary" data-resume>'+uiIcon('book')+' متابعة القراءة</button><a class="btn" href="#library">'+uiIcon('list')+' الفهرس</a></div></div><div class="resume-art">'+Reading.cover()+'</div></section><section id="dailyDevotion" class="daily-devotion"></section></div><section class="home-section"><div class="section-head"><h2>الأذكار اليومية</h2><a href="#adhkar">جميع الأذكار '+uiIcon('chevron')+'</a></div><div class="daily-grid">'+tile('morning','أذكار الصباح','ورد الصباح','data-devotion')+tile('evening','أذكار المساء','ورد المساء','data-devotion')+tile('sleep','أذكار النوم','قبل النوم','data-devotion')+tile('prayers','أذكار الصلاة','بعد الصلاة','data-devotion')+'</div></section><section class="home-section"><div class="section-head"><h2>الخدمات</h2></div><div class="home-links">'+tile('plan','خطة الختمة','تنظيم القراءة')+tile('qibla','القبلة','اتجاه الكعبة')+tile('tasbih','المسبحة','عداد الذكر')+'</div></section>'+Reading.studyTools()+complexServices()+'</div>';
+ $('content').innerHTML='<div class="home-layout new-home"><section class="home-masthead"><div class="masthead-heading"><div><span class="overline">منصة القرآن الكريم</span><h1>وردك اليومي</h1></div><div class="masthead-date" id="homeDateLine"></div></div><div id="homePrayer"></div></section><section class="home-calendar-wrap" id="homeCalendar"></section><div class="home-featured"><section class="resume-card"><div class="resume-info"><span class="overline">المصحف الشريف</span><h2>سورة '+esc(surah(state.last.s).name)+'</h2><p>آخر موضع محفوظ · الآية '+num(state.last.a)+'</p><div class="resume-buttons"><button class="btn primary" data-resume>'+uiIcon('book')+' متابعة القراءة</button><a class="btn" href="#library">'+uiIcon('list')+' الفهرس</a></div></div><div class="resume-art">'+Reading.cover()+'</div></section><section id="dailyDevotion" class="daily-devotion"></section></div><section class="home-section"><div class="section-head"><h2>الأذكار اليومية</h2><a href="#adhkar">جميع الأذكار '+uiIcon('chevron')+'</a></div><div class="daily-grid">'+tile('morning','أذكار الصباح','ورد الصباح','data-devotion')+tile('evening','أذكار المساء','ورد المساء','data-devotion')+tile('sleep','أذكار النوم','قبل النوم','data-devotion')+tile('prayers','أذكار الصلاة','بعد الصلاة','data-devotion')+'</div></section><section class="home-section"><div class="section-head"><h2>الخدمات</h2></div><div class="home-links">'+tile('plan','خطة الختمة','تنظيم القراءة')+tile('qibla','القبلة','اتجاه الكعبة')+tile('tasbih','المسبحة','عداد الذكر')+'</div></section>'+Reading.studyTools()+'</div>';
  const dates=CalendarView.formatBoth();$('homeDateLine').textContent=dates.hijri+' · '+dates.gregorian;
 }
 function renderSaved(){
@@ -286,7 +291,7 @@ function renderHisn(){
  const items=(found.length?c.items:[]).map((v,i)=>({...v,i})).filter(v=>(state.hisnFilter!=='fav'||state.fav.includes(state.chapter+':'+v.i))&&(!state.hisnSearch||norm(c.title).includes(norm(state.hisnSearch))||norm(v.text).includes(norm(state.hisnSearch))));
  const cards=items.map(v=>{
   const id=state.chapter+':'+v.i,goal=dhikrGoal(v),count=Math.min(goal,Number(state.counts[id])||0),complete=count>=goal;
-  return '<article class="dhikr-card '+(complete?'done':'')+'"><div class="tag">الذكر '+num(v.i+1)+' <span class="pill">'+(complete?'✓ مكتمل':'المطلوب '+num(goal))+'</span></div><div class="dhikr-text">'+esc(v.text)+'</div><a class="dhikr-ref" href="#sources/hisn/'+id+'">التوثيق</a><div class="count-row"><button class="btn primary count-button" data-count="'+id+'" '+(complete?'disabled':'')+'>'+(complete?'✓ أُكمل الذكر':'اضغط للعدّ')+' <strong>'+num(count)+' / '+num(goal)+'</strong></button><button class="btn small" data-reset="'+id+'">'+uiIcon('reset')+' إعادة</button><button class="btn small" data-fav="'+id+'">'+(uiIcon('saved')+(state.fav.includes(id)?' محفوظ':' حفظ'))+'</button><button class="btn small" data-copydhikr="'+id+'">'+uiIcon('copy')+' نسخ</button><button class="btn small" data-homedhikr="'+id+'">'+uiIcon('add')+' إضافة للرئيسية</button></div></article>';
+  return '<article class="dhikr-card '+(complete?'done':'')+'"><div class="tag">الذكر '+num(v.i+1)+' <span class="pill">'+(complete?'✓ مكتمل':'المطلوب '+num(goal))+'</span></div><div class="dhikr-text">'+esc(v.text)+'</div><details class="dhikr-ref"><summary>المرجع</summary>'+esc(v.reference||'حصن المسلم')+'</details><div class="count-row"><button class="btn primary count-button" data-count="'+id+'" '+(complete?'disabled':'')+'>'+(complete?'✓ أُكمل الذكر':'اضغط للعدّ')+' <strong>'+num(count)+' / '+num(goal)+'</strong></button><button class="btn small" data-reset="'+id+'">'+uiIcon('reset')+' إعادة</button><button class="btn small" data-fav="'+id+'">'+(uiIcon('saved')+(state.fav.includes(id)?' محفوظ':' حفظ'))+'</button><button class="btn small" data-copydhikr="'+id+'">'+uiIcon('copy')+' نسخ</button><button class="btn small" data-homedhikr="'+id+'">'+uiIcon('add')+' إضافة للرئيسية</button></div></article>';
  }).join('');
  $('content').innerHTML='<div class="page-intro"><span class="overline">المكتبة</span><h2>الأذكار والأدعية</h2><p>اختر مجموعة، ثم اقرأ الذكر وسجّل تقدّمك.</p></div><div class="section-head"><h3>حصن المسلم</h3><span>'+num(state.hisn.length)+' بابًا · '+num(state.hisn.reduce((a,c)=>a+c.items.length,0))+' ذكرًا</span></div>'+progressCard+tabs+'<div class="two-col dhikr-layout"><aside class="panel"><h3>فهرس الأبواب</h3><input id="hisnSearch" class="input" placeholder="ابحث في الأذكار…" value="'+esc(state.hisnSearch)+'"><div class="chapter-list">'+(list||'<div class="empty">لا توجد نتائج</div>')+'</div></aside><section><div class="section-head"><h2>'+(found.length?esc(c.title):'لا توجد نتائج')+'</h2><span>'+(found.length?num(chapterDone)+' / '+num(c.items.length)+' مكتمل':'')+'</span></div>'+(cards||'<div class="empty">لا توجد أذكار مطابقة</div>')+'</section></div>';
 }
@@ -388,8 +393,8 @@ async function runDiagnostics(){
  el.innerHTML='<div class="diag-list">'+items.map(x=>'<div class="diag-item '+x.status+'"><b>'+esc(x.name)+'</b><span>'+esc(x.details)+'</span></div>').join('')+'</div>';
 }
 function renderSources(){
- const sources=[['مجمع الملك فهد لطباعة المصحف الشريف','الخطوط والنصوص والموارد القرآنية الرسمية، بما فيها بيانات بداية ونهاية السطر.','https://qurancomplex.gov.sa/'],['مجموعة خطوط مجمع الملك فهد','خطوط رسم المصحف الرسمي وخصائصها.','https://qurancomplex.gov.sa/fonts'],['Al Quran Cloud','المصدر المستخدم لملف النص العثماني الأساسي في الموقع.','https://alquran.cloud/api'],['EveryAyah','مصدر ملفات التلاوة الصوتية آيةً آية؛ يخضع استخدامها لشروط الناشر.','https://everyayah.com/'],['خطوط مصحف المدينة QCF V2 / QUL','تنضيد الأسطر وعددها وخط كل صفحة، من مرآة بيانات مجمع الملك فهد وQUL. حقوقها محفوظة لأصحابها.','https://github.com/manaf/KFGQPC-Madinah-Mushaf'],['موسوعة القرآن الكريم','التفسير الميسر.','https://quranenc.com/ar/browse/arabic_moyassar'],['المختصر في تفسير القرآن الكريم','مركز تفسير للدراسات القرآنية.','https://quranenc.com/ar/browse/arabic_mokhtasar'],['معاني الكلمات','موسوعة القرآن الكريم.','https://quranenc.com/ar/browse/arabic_seraj'],['الدرر السنية','مرجع التحقق من الأحاديث وأسباب النزول.','https://dorar.net/'],['MP3Quran','التلاوات الكاملة ومقاطع الآيات.','https://www.mp3quran.net/ar/'],['AlAdhan','حساب مواقيت الصلاة بطريقة أم القرى.','https://aladhan.com/prayer-times-api'],['صحيح البخاري','مختارات من كتاب الحديث.','https://sunnah.com/bukhari'],['صحيح مسلم','مختارات من كتاب الحديث.','https://sunnah.com/muslim'],['رياض الصالحين','مختارات من كتاب الأذكار والدعوات للإمام النووي.','https://sunnah.com/riyadussalihin'],['موقع الشيخ ابن باز','الفتاوى الرسمية.','https://binbaz.org.sa/categories/fiqhi/393/fatwa'],['موقع الشيخ ابن عثيمين','فتاوى الشيخ من الموقع الرسمي.','https://old.binothaimeen.net/content/7534'],['الرئاسة العامة للبحوث العلمية والإفتاء','اللجنة الدائمة للفتوى.','https://alifta.gov.sa/ar/fatwa-committee'],['HisnElMuslim (MIT)','بيانات حصن المسلم ومراجع الأذكار، الكتاب لسعيد بن علي بن وهف القحطاني.','https://github.com/asellam/HisnElMuslim']];
- $('content').innerHTML='<div class="section-head"><h2>المصادر الشرعية</h2><span>مراجع النصوص والتلاوات والمواقيت</span></div><p class="muted">وجود رابط لمصدر لا يعني أن جميع محتوياته مدمجة حاليًا في التطبيق أو أن كل التسجيلات من إنتاج ذلك المصدر.</p><div class="sources-grid">'+sources.map(([n,d,u])=>'<article class="audio-card"><h2>'+esc(n)+'</h2><p>'+esc(d)+'</p><a target="_blank" rel="noopener noreferrer" href="'+esc(u)+'" class="btn small">فتح المصدر</a></article>').join('')+'</div><div class="notice">تعتمد النسخة الحالية للنص على Al Quran Cloud. يستخدم العرض النصي ترتيب الأسطر من QUL متى تطابقت الكلمات؛ ولا يعرض صور صفحات. المطابقة البصرية الكاملة تحتاج تدقيقًا إضافيًا.</div>'+complexServices();
+ const sources=[['مجمع الملك فهد لطباعة المصحف الشريف','الخطوط والنصوص والموارد القرآنية الرسمية، بما فيها بيانات بداية ونهاية السطر.'],['مجموعة خطوط مجمع الملك فهد','خطوط رسم المصحف الرسمي وخصائصها.'],['Al Quran Cloud','المصدر المستخدم لملف النص العثماني الأساسي في الموقع.'],['EveryAyah','مصدر ملفات التلاوة الصوتية آيةً آية؛ يخضع استخدامها لشروط الناشر.'],['خطوط مصحف المدينة QCF V2 / QUL','تنضيد الأسطر وعددها وخط كل صفحة، من مرآة بيانات مجمع الملك فهد وQUL. حقوقها محفوظة لأصحابها.'],['موسوعة القرآن الكريم','التفسير الميسر.'],['المختصر في تفسير القرآن الكريم','مركز تفسير للدراسات القرآنية.'],['معاني الكلمات','موسوعة القرآن الكريم.'],['الدرر السنية','مرجع التحقق من الأحاديث وأسباب النزول.'],['MP3Quran','التلاوات الكاملة ومقاطع الآيات.'],['تقويم أم القرى','حساب محلي لمواقيت الصلاة بطريقة أم القرى، باستخدام مكتبة أذان من بتول.'],['صحيح البخاري','مختارات من كتاب الحديث.'],['صحيح مسلم','مختارات من كتاب الحديث.'],['رياض الصالحين','مختارات من كتاب الأذكار والدعوات للإمام النووي.'],['موقع الشيخ ابن باز','الفتاوى الرسمية.'],['موقع الشيخ ابن عثيمين','فتاوى الشيخ من الموقع الرسمي.'],['الرئاسة العامة للبحوث العلمية والإفتاء','اللجنة الدائمة للفتوى.'],['HisnElMuslim (MIT)','بيانات حصن المسلم ومراجع الأذكار، الكتاب لسعيد بن علي بن وهف القحطاني.']];
+ $('content').innerHTML='<div class="section-head"><h2>المصادر الشرعية</h2><span>مراجع النصوص والتلاوات والمواقيت</span></div><div class="sources-grid">'+sources.map(([n,d])=>'<article class="audio-card"><h2>'+esc(n)+'</h2><p>'+esc(d)+'</p></article>').join('')+'</div>';
 }
 function paintVerses(scroll=false){
  document.querySelectorAll('.verse-playing,.verse-found').forEach(n=>n.classList.remove('verse-playing','verse-found'));
@@ -516,8 +521,8 @@ async function init(){
    for(const v of state.flat)pages[printedPage(v.s,v.id)].push(v);
    if(pages.slice(1).every(row=>row.length))state.pages=pages;
   }
-  route();OfflineKit.startAuto();
- }catch(e){$('content').innerHTML='<div class="empty">تعذر تشغيل الموقع: '+esc(e.message)+'<p>افتح الموقع أثناء الاتصال بالإنترنت ثم أعد المحاولة.</p></div>'}
+  route();SaudiLocation.resume();OfflineKit.startAuto();
+ }catch(e){console.error(e);SiteErrors.show(navigator.onLine?'data':'offline',true)}
  if('serviceWorker'in navigator)navigator.serviceWorker.register('./sw.js').catch(()=>{});
 }
 init();
