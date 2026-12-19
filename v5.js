@@ -489,10 +489,10 @@ function events(){
 }
 window.W={state,render,closeDrawer,save,toast,num,printedPage,followAudio,updateDrawerAudio};
 async function init(){
- events();AudioEngine.init();look();
  try{
+  events();AudioEngine.init();look();
   const [qr,hr]=await Promise.all([fetch('./data/quran.json'),fetch('./data/hisn.json')]);
-  if(!qr.ok||!hr.ok)throw Error('تعذّر جلب ملفات البيانات');
+  if(!qr.ok||!hr.ok){const status=(!qr.ok?qr:hr).status;SiteErrors.show(status===404?'data':status,true);return}
   const [q,h]=await Promise.all([qr.json(),hr.json()]);
   if(!Array.isArray(q)||q.length!==114||q.reduce((n,s)=>n+s.verses.length,0)!==6236)throw Error('بيانات المصحف غير مكتملة');
   if(!Array.isArray(h)||h.length<100)throw Error('بيانات الأذكار غير مكتملة');

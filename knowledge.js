@@ -14,13 +14,17 @@ fatwas.push(
  ['الصيام','خالد المصلح','هل أجمع نية الست من شوال مع الأيام البيض؟','https://www.almosleh.com/ar/17970','أجاز الشيخ الجمع بين نيات صيام التطوّع إذا اجتمعت في يوم واحد، كأن يوافق أحد أيام الست يومًا من الأيام البيض أو يوم الاثنين. وميّز ذلك عن الجمع بين نية الصوم المفروض وصيام التطوع، فلا يجيزه.'],
  ['الدعاء','ابن باز','هل هناك دعاء محدّد عند ختم القرآن؟','https://binbaz.org.sa/fatwas/4369/حكم-تخصيص-دعاء-معين-لختم-القران','لم يعلم الشيخ دليلًا يخصّص دعاءً بعينه لختم القرآن. وللقارئ أن يختار من الدعاء النافع، كسؤال الله المغفرة وفهم القرآن وحفظه والعمل به. وذكر أنه لم يقف على ما يثبت نسبة الدعاء المشهور إلى ابن تيمية.']
 );
+function citation(x){
+ const id=x[3].match(/(?:fatwas|content)\/(\d+)/)?.[1];
+ return x[1]+(id?' · رقم المرجع '+id:'');
+}
 const answer=x=>x[4]||summaries[x[3].match(/(?:fatwas|content)\/(\d+)/)?.[1]]||'';
 const e=x=>String(x).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const normal=x=>String(x).normalize('NFKC').replace(/[\u064b-\u065f\u0670]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').trim();
 function fatwa(){
  const root=document.getElementById('content');
  const options=index=>[...new Set(fatwas.map(x=>x[index]))].map(x=>'<option>'+e(x)+'</option>').join('');
- root.innerHTML='<header class="page-intro"><span class="overline">المكتبة العلمية</span><h2>الفتاوى الشرعية</h2><p>اقرأ السؤال وخلاصة جواب الشيخ هنا، حتى دون اتصال. صيغت الخلاصات بتصرّف، وتجد المراجع في صفحة المصادر.</p></header>'+
+ root.innerHTML='<header class="page-intro"><span class="overline">المكتبة العلمية</span><h2>الفتاوى الشرعية</h2><p>اقرأ السؤال وخلاصة جواب الشيخ هنا، حتى دون اتصال. الخلاصات بتصرّف، ويظهر اسم الشيخ مع كل جواب.</p></header>'+
  '<div class="knowledge-filters"><input type="search" id="fatwaSearch" class="input" placeholder="ابحث في الأسئلة والأجوبة" aria-label="البحث في الفتاوى"><select id="fatwaCategory" aria-label="الموضوع"><option value="">كل الموضوعات</option>'+options(0)+'</select><select id="fatwaScholar" aria-label="العالم"><option value="">جميع العلماء</option>'+options(1)+'</select></div>'+
  '<div id="fatwaCount" class="muted" role="status"></div><div class="fatwa-list" id="fatwaResults"></div>';
  root.querySelector('#fatwaCount').before(readingSizeControl());
@@ -34,16 +38,16 @@ function fatwa(){
   root.querySelector('#fatwaCount').textContent=W.num(items.length)+' فتوى';
   results.innerHTML=items.map((x,i)=>'<article class="fatwa-card"><span class="overline">'+uiIcon('book')+e(x[0])+' · الشيخ '+e(x[1])+'</span>'+
    '<details class="fatwa-answer"><summary>'+e(x[2])+uiIcon('chevron')+'</summary><p>'+e(answer(x))+'</p>'+
-   '<div class="reading-actions"><small>خلاصة جواب الشيخ '+e(x[1])+'</small><button class="btn small" data-copy-fatwa="'+i+'">'+uiIcon('copy')+' نسخ</button></div></details></article>').join('')||'<div class="empty">لا توجد نتائج مطابقة. جرّب كلمة أخرى أو غيّر التصفية.</div>';
+   '<div class="reading-actions"><small>خلاصة جواب الشيخ '+e(citation(x))+'</small><button class="btn small" data-copy-fatwa="'+i+'">'+uiIcon('copy')+' نسخ</button></div></details></article>').join('')||'<div class="empty">لا توجد نتائج مطابقة. جرّب كلمة أخرى أو غيّر التصفية.</div>';
   results.onclick=ev=>{
    const btn=ev.target.closest('[data-copy-fatwa]');if(!btn)return;
-   const x=items[btn.dataset.copyFatwa];copyReading(x[2]+'\n\nخلاصة جواب الشيخ '+x[1]+'\n'+answer(x));
+   const x=items[btn.dataset.copyFatwa];copyReading(x[2]+'\n\nخلاصة جواب الشيخ '+citation(x)+'\n'+answer(x));
   };
  };
  search.oninput=category.onchange=scholar.onchange=draw;draw();
 }
 function dhikr(){const root=document.getElementById('content');root.innerHTML='<div class="page-intro"><span class="overline">مكتبة الأذكار</span><h2>مختارات من رياض الصالحين</h2><p>أذكار وأدعية مختارة من كتاب الإمام النووي؛ ليست نسخة كاملة من الكتاب.</p></div>'+extra.map((x,i)=>'<article class="dhikr-card"><span class="tag">'+e(x[0])+'</span><p class="dhikr-text">'+e(x[1])+'</p><div class="count-row"><button class="btn" data-extra="'+i+'">'+uiIcon('add')+' إضافة للرئيسية</button><small>'+e(x[2])+'</small></div></article>').join('');root.querySelectorAll('[data-extra]').forEach(b=>b.onclick=()=>{const i=Number(b.dataset.extra),x=extra[i];DailyDevotion.add({key:'riyadh:'+i,text:x[1],ref:x[2],book:'رياض الصالحين',url:'#sources/extra/'+i})})}
-function sources(){const root=document.getElementById('content');const el=document.createElement('section');el.className='source-index';el.innerHTML='<h2>توثيق المختارات والفتاوى</h2><details open id="extraSources"><summary>رياض الصالحين — المختارات</summary>'+extra.map((x,i)=>'<p id="extra-source-'+i+'">'+e(x[2])+'</p>').join('')+'</details><details><summary>مراجع الفتاوى ('+fatwas.length+')</summary>'+fatwas.map(x=>'<p>'+e(x[1]+' — '+x[2])+'</p>').join('')+'</details><details id="hisnSources"><summary>مراجع أذكار حصن المسلم</summary><div id="hisnSourceList"></div></details>';root.append(el);
+function sources(){const root=document.getElementById('content');const el=document.createElement('section');el.className='source-index';el.innerHTML='<h2>توثيق المختارات والفتاوى</h2><details open id="extraSources"><summary>رياض الصالحين — المختارات</summary>'+extra.map((x,i)=>'<p id="extra-source-'+i+'">'+e(x[2])+'</p>').join('')+'</details><details><summary>مراجع الفتاوى ('+fatwas.length+')</summary>'+fatwas.map(x=>'<p>'+e(citation(x)+' — '+x[2])+'</p>').join('')+'</details><details id="hisnSources"><summary>مراجع أذكار حصن المسلم</summary><div id="hisnSourceList"></div></details>';root.append(el);
  const p=location.hash.split('/');const appendix=document.createElement('div');appendix.className='source-details';el.append(appendix);
  const addGroup=(title,id,items)=>{const d=document.createElement('details');d.id=id;const summary=document.createElement('summary');summary.textContent=title;d.append(summary);for(const item of items){const row=document.createElement('p');row.id=item.id;row.textContent=item.label;d.append(row)}appendix.append(d);return d};
  const rotations=addGroup('مراجع المختارات اليومية','rotationSources',DailyDevotion.references().map((x,i)=>({id:'rotation-ref-'+i,label:x.ref,url:x.url==='#adhkar'&&x.key?.startsWith('hisn:')?'#sources/hisn/'+x.key.slice(5):x.url})));const study=addGroup('مراجع التفسير وأسباب النزول','studySources',[{id:'tafsir-ref',label:'التفسير الميسر — موسوعة القرآن الكريم',url:'https://quranenc.com/ar/browse/arabic_moyassar'},...VerseStudy.references().map(([k,x])=>({id:'study-ref-'+k,label:W.state.quran[x.s-1].name+' · '+(x.start===x.end?'الآية '+W.num(x.start):W.num(x.start)+' إلى '+W.num(x.end))+' · '+x.source,url:x.url})),{id:'dorar-ref',label:'الدرر السنية — أسباب النزول',url:'https://dorar.net/hadith-category/cat/c76854900d138eaf53cbc4b9a30bdc3a'}]);const khatm=addGroup('دعاء ختم القرآن','khatmSources',[{id:'khatm-ref',label:'حكم تخصيص دعاء معين لختم القرآن — الشيخ ابن باز',url:'https://binbaz.org.sa/fatwas/4369/حكم-تخصيص-دعاء-معين-لختم-القران'}]);if(p[1]==='rotation'){rotations.open=true;requestAnimationFrame(()=>document.getElementById('rotation-ref-'+p[2])?.scrollIntoView({block:'center'}))}if(p[1]==='study'){study.open=true;requestAnimationFrame(()=>document.getElementById('tafsir-ref')?.scrollIntoView({block:'center'}))}if(p[1]==='khatm'){khatm.open=true;requestAnimationFrame(()=>document.getElementById('khatm-ref')?.scrollIntoView({block:'center'}))}

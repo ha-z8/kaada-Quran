@@ -134,7 +134,7 @@ const VerseStudy=(()=>{
    }
    if(id===request){
     const version={arabic_moyassar:'1.0.1',arabic_mokhtasar:'1.0.0',arabic_seraj:''}[book];
-    reading(books[book],row.translation.trim(),'موسوعة القرآن الكريم · QuranEnc.com · '+books[book]+(version?' · إصدار '+version:''),typeof row.footnotes==='string'?row.footnotes.trim():'');
+    reading(books[book],row.translation.trim(),'موسوعة القرآن الكريم · '+books[book]+(version?' · إصدار '+version:''),typeof row.footnotes==='string'?row.footnotes.trim():'');
     bookControl(book);
    }
   }catch{
@@ -204,6 +204,7 @@ const PrayerView=(()=>{
    const p=currentPreference();
    stop.hidden=!running&&!p.auto;
    if(fix&&picker&&!picker.editing())picker.set(fix.place);
+   if(!fix&&!running&&picker&&!picker.editing())picker.set(placeFor(p));
    msg.textContent=s||(p.auto?'آخر موقع محفوظ · '+p.label:p.default?'الطائف · الموقع الافتراضي':p.city||p.label||'الموقع المحفوظ');
   });
  }
@@ -357,7 +358,7 @@ const PrayerView=(()=>{
   }
   return done;
  }
- async function calendarCount(){try{const p=currentPreference(),[,m,y]=day().split('-').map(Number),c=await caches.open('quran-prayer-calendar-v1');let n=0;for(let i=0;i<12;i++){const d=new Date(Date.UTC(y,m-1+i,1));if(await c.match(monthKey(p,d.getUTCFullYear(),d.getUTCMonth()+1)))n++}return n}catch{return 0}}
+ async function calendarCount(){try{const p=currentPreference(),[,m,y]=day().split('-').map(Number);let n=0;for(let i=0;i<12;i++){const d=new Date(Date.UTC(y,m-1+i,1));if(await savedDay(p,'01-'+String(d.getUTCMonth()+1).padStart(2,'0')+'-'+d.getUTCFullYear()))n++}return n}catch{return 0}}
  setInterval(tick,1000);return {render,settings,stopTracking,onFix,placeFor,calculate,selectDate,format12,saveCalendar,currentPreference,savedDay,calendarCount}
 })();
 

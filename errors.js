@@ -31,5 +31,10 @@ const SiteErrors=(()=>{
   if(retry)retry.onclick=()=>location.hash.startsWith('#error/')?location.hash='home':location.reload();
   root.querySelector('h1').focus();
  }
+ if(typeof window!=='undefined'){
+  window.addEventListener('error',e=>{
+   if(e.target?.tagName==='SCRIPT'&&document.querySelector('#content .loading'))show(navigator.onLine?'startup':'offline',true);
+  },true);
+ }
  return {html,show};
 })();

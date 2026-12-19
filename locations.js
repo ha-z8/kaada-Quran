@@ -15,6 +15,12 @@ const SaudiLocation=(()=>{
    const d=distance(lat,lon,p.lat,p.lon);
    if(d<metres){best=p;metres=d}
   }
+  // Directory points can be neighbourhoods inside a large city. Prefer the urban
+  // centre there, but never displace another administrative centre or an exact fix.
+  if(best&&!best.level&&metres>250){
+   const city=places.find(p=>p.region===best.region&&p.level===2);
+   if(city&&[3,6,14].includes(city.id)&&distance(lat,lon,city.lat,city.lon)<8500)return city;
+  }
   return best;
  }
  function declination(lat,lon,date=new Date()){
@@ -33,9 +39,9 @@ const SaudiLocation=(()=>{
  }
  function bind(id,onSelect){
   const input=document.getElementById(id),reg=document.getElementById(id+'Region'),list=input.parentNode.nextElementSibling;
-  let selected,limit=24,editing=false;
+  let selected,limit=24,editing=false,filtered=false;
   function set(p){
-   selected=p;input.value=p?.name||'';reg.value=p?.region||'';list.hidden=true;editing=false;
+   selected=p;input.value=p?.name||'';if(!p)filtered=false;reg.value=p?.region||'';list.hidden=true;editing=false;
   }
   function draw(){
    const term=key(input.value),all=places.filter(p=>(!reg.value||p.region===+reg.value)&&p.keys.some(k=>k.includes(term)));
@@ -50,9 +56,9 @@ const SaudiLocation=(()=>{
    }
    if(all.length>limit){const more=document.createElement('button');more.type='button';more.textContent='عرض المزيد';more.onclick=()=>{const top=list.scrollTop;limit+=24;draw();list.scrollTop=top};list.append(more)}
   }
-  input.oninput=()=>{editing=true;selected=null;limit=24;draw()};
+  input.oninput=()=>{if(!filtered)reg.value='';editing=true;selected=null;limit=24;draw()};
   input.onfocus=()=>{input.select();draw()};
-  reg.onchange=()=>{input.value='';input.oninput()};
+  reg.onchange=()=>{filtered=Boolean(reg.value);input.value='';input.oninput()};
   input.onkeydown=e=>{if(e.key==='Escape')list.hidden=true;if(e.key==='ArrowDown'){e.preventDefault();list.querySelector('button')?.focus()}};
   input.closest('.place-picker').onfocusout=e=>{if(e.relatedTarget&&!e.currentTarget.contains(e.relatedTarget))list.hidden=true};
   return {set,get:()=>selected||find(input.value,+reg.value),editing:()=>editing};
