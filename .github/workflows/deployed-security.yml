@@ -1,0 +1,20 @@
+name: WIRD deployed security checks
+on:
+  push:
+    branches: [main, 'wird/security-25-1']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  live-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test live HTTPS headers, integrity and 404
+        env:
+          WIRD_DEPLOYED_ORIGIN: ${{ github.ref_name == 'main' && 'https://quran.kaada.website' || 'https://wird-security-25-1.kaada-quran.pages.dev' }}
+        run: node tests/deployed-security.mjs
