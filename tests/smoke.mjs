@@ -324,7 +324,10 @@ try{
  await ctx.route('https://quranenc.com/api/v1/translation/sura/arabic_moyassar/**',route=>{const s=Number(new URL(route.request().url()).pathname.split('/').pop());return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:q[s-1].verses.map(v=>({sura:String(s),aya:String(v.id),translation:'TEST FIXTURE ONLY '+s+':'+v.id,footnotes:''}))}})});
  await ctx.route('https://api.aladhan.com/v1/calendarByCity/**',route=>{const u=new URL(route.request().url()),[y,m]=u.pathname.split('/').slice(-2).map(Number),days=new Date(Date.UTC(y,m,0)).getUTCDate();return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{code:200,data:Array.from({length:days},(_,i)=>({date:{gregorian:{date:String(i+1).padStart(2,'0')+'-'+String(m).padStart(2,'0')+'-'+y}},timings:{Fajr:'05:00',Sunrise:'06:00',Dhuhr:'12:00',Asr:'15:00',Maghrib:'18:00',Isha:'19:30'}}))}})});
  await open('#settings');await page.locator('#autoSaveContent').check();
- await page.waitForFunction(()=>document.querySelector('#offlineProgressText')?.textContent.includes('اكتمل حفظ هذه البيانات'),null,{timeout:150000});
+ await page.waitForFunction(()=>document.querySelector('#offlineProgressText')?.textContent.includes('اكتمل حفظ هذه البيانات'),null,{timeout:150000}).catch(async err=>{
+  console.log('OFFLINE STATE',await page.locator('#offlineProgressText').textContent(),firstAttempts.size,errors);
+  throw err;
+ });
  const counts=await page.evaluate(async()=>Promise.all(['quran-page-layout-v1','quran-tafsir-moyassar-v1','quran-prayer-calendar-v1','wird-qcf-v6'].map(async n=>(await(await caches.open(n)).keys()).length)));
  assert.equal(firstAttempts.size,20,'Twenty failed font requests recover automatically');
  assert.deepEqual(counts,[604,114,12,604],'Full offline package cache inventory');

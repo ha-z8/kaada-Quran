@@ -322,10 +322,14 @@ function downloadQCFOffline(signal,progress=()=>{}){
     done=604-urls.length;notify();
     if(!urls.length||stopped())break;
     if(pass)await wait(2000*pass);
-    let next=0,backoffUntil=0,failures=0;
+    let next=0,backoff=null,failures=0;
+    function slowDown(delay){
+     // Share one pause across workers. Changing the device clock must not delay every remaining file.
+     if(!backoff)backoff=wait(delay).finally(()=>{backoff=null});
+    }
     async function worker(){
      while(next<urls.length&&!stopped()){
-      if(backoffUntil>Date.now())await wait(backoffUntil-Date.now());
+      if(backoff)await backoff;
       if(stopped()||next>=urls.length)break;
       const url=urls[next++];
       try{
@@ -333,7 +337,7 @@ function downloadQCFOffline(signal,progress=()=>{}){
        const response=await fetch(url,{cache:pass?'reload':'default',signal:signal?AbortSignal.any([signal,timeout]):timeout});
        if(response.status===429||response.status===503){
         const retry=Number(response.headers.get('Retry-After'))||3;
-        backoffUntil=Date.now()+Math.max(1000,retry*1000);
+        slowDown(Math.max(1000,retry*1000));
        }
        if(!response.ok)throw Error('font');
        const bytes=await response.arrayBuffer();
@@ -343,7 +347,7 @@ function downloadQCFOffline(signal,progress=()=>{}){
        if(++done%5===0||done===604)notify();
       }catch(e){
        if(e.name==='QuotaExceededError'){quota=true;break}
-       if(++failures%5===0)backoffUntil=Math.max(backoffUntil,Date.now()+Math.min(failures*200,8000));
+       if(++failures%5===0)slowDown(Math.min(failures*200,8000));
       }
      }
     }
