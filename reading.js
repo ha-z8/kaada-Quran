@@ -71,10 +71,30 @@ const Reading=(()=>{
    node.style.setProperty('--verse-font',family);node.classList.add('ink-verse');node.setAttribute('aria-label',text);node.replaceChildren(fragment);
   }catch{} 
  }
+ function studyTools(){
+  const s=state.last.s;
+  return '<details class="quick-study"><summary>'+uiIcon('book')+' التفسير ومعاني الكلمات <small>اختر سورة وآية</small></summary>'+
+    '<form id="studyLookup"><label>السورة<select name="chapter">'+state.quran.map(x=>'<option value="'+x.id+'" '+(x.id===s?'selected':'')+'>'+esc(x.name)+'</option>').join('')+'</select></label>'+
+    '<label>الآية<input name="verse" type="number" class="input" required min="1" max="'+surah(s).verses.length+'" value="'+state.last.a+'"></label>'+
+    '<label>المرجع<select name="book"><option value="arabic_moyassar">التفسير الميسّر</option><option value="arabic_mokhtasar">المختصر في التفسير</option><option value="arabic_seraj">معاني الكلمات</option><option value="reason">سبب النزول</option></select></label>'+
+    '<button class="btn primary">عرض الآية وشرحها</button></form></details>';
+ }
+ document.addEventListener('change',e=>{
+  if(e.target.form?.id!=='studyLookup'||e.target.name!=='chapter')return;
+  const field=e.target.form.elements.verse;field.max=surah(+e.target.value).verses.length;field.value=1;
+ });
+ document.addEventListener('submit',e=>{
+  if(e.target.id!=='studyLookup')return;
+  e.preventDefault();
+  const {chapter,verse:field,book}=e.target.elements;
+  if(!verse(+chapter.value,+field.value))return;
+  openDrawer(+chapter.value,+field.value);
+  if(book.value==='reason')VerseStudy.reason();else VerseStudy.tafsir(book.value);
+ });
  function index(){
   const root=$('content');
   root.innerHTML='<header class="index-head">'+cover()+'<div><small>رواية حفص عن عاصم</small><h2>المصحف الشريف</h2><span>١١٤ سورة · ٣٠ جزءًا · ٦٠٤ صفحات</span></div><button class="btn" data-resume>متابعة القراءة '+uiIcon('chevron')+'</button></header>'+
-   qSearchBar()+'<section class="library-panel"><div class="section-head"><h3>فهرس المصحف</h3><div class="chips" id="indexTabs"><button class="btn small" data-index="sura" aria-pressed="true">السور</button><button class="btn small" data-index="juz" aria-pressed="false">الأجزاء</button></div></div><div class="surah-grid" id="indexGrid"></div></section>';
+   qSearchBar()+studyTools()+'<section class="library-panel"><div class="section-head"><h3>فهرس المصحف</h3><div class="chips" id="indexTabs"><button class="btn small" data-index="sura" aria-pressed="true">السور</button><button class="btn small" data-index="juz" aria-pressed="false">الأجزاء</button></div></div><div class="surah-grid" id="indexGrid"></div></section>';
   root.querySelector('.library-panel').before(VerseStudy.index());
   function draw(kind){
    $('indexGrid').innerHTML=kind==='sura'?state.quran.map(s=>{
@@ -88,7 +108,7 @@ const Reading=(()=>{
   }
   draw('sura');$('indexTabs').onclick=e=>{if(e.target.dataset.index)draw(e.target.dataset.index)};
  }
- return {apply,controls,settings,cover,index,inkVerse};
+ return {apply,controls,settings,cover,index,inkVerse,studyTools};
 })();
 
 const DhikrSession=(()=>{

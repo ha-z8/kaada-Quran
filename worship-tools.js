@@ -37,10 +37,11 @@ const WorshipTools=(()=>{
   root.querySelector('#planReset').onclick=()=>{if(confirm('هل تريد تصفير تقدم الختمة الحالية؟')){p.completed=[];p.start=today();write(p);plan()}};
   if(remain)root.querySelector('#planResume').onclick=()=>{W.state.mode='mushaf';W.save('mode','mushaf');location.hash='#page/'+first(p)};
  }
- function inline(page,host){
+ function inline(page,host,showAuto=true){
   const p=read(),done=p.completed.includes(page);
   host.innerHTML='<div class="plan-inline"><a href="#plan">'+uiIcon('plan')+' ختمتي</a>'+progress(p)+'<button class="btn small '+(done?'':'primary')+'" data-finish-page aria-pressed="'+done+'">'+(done?'تمّت '+n(page)+' · تراجع':'أتممت صفحة '+n(page))+'</button><label><input type="checkbox" data-auto-page '+(p.auto?'checked':'')+'> تسجيل عند الانتقال للتالية</label></div>';
-  host.querySelector('[data-finish-page]').onclick=()=>{toggle(page,done);inline(page,host)};
+  host.querySelector('[data-finish-page]').onclick=()=>{toggle(page,done);inline(page,host,showAuto)};
+  if(!showAuto)host.querySelector('label').hidden=true;
   host.querySelector('[data-auto-page]').onchange=e=>{const x=read();x.auto=e.target.checked;write(x)};
  }
  function advance(page){

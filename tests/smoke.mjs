@@ -5,14 +5,6 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const ROOT=process.cwd();
-if(process.env.GITHUB_ACTIONS){
- const dns=await import('node:dns/promises');
- await Promise.all(['kaada.website','www.kaada.website','quran.kaada.website'].map(async host=>console.log('PUBLIC DNS',host,await dns.resolve4(host).catch(e=>e.code),await dns.resolveCname(host).catch(e=>e.code))));
- await Promise.all(['https://kaada.website/','https://www.kaada.website/','https://kaada-pro.netlify.app/','https://quran.kaada.website/','https://qurancomplex.gov.sa/mushaf-computer-publishing','https://qurancomplex.gov.sa/mushaf-desktop-publishing','https://qurancomplex.gov.sa/fonts','https://qurancomplex.gov.sa/quran-dev/','https://fonts.qurancomplex.gov.sa/','https://api.aladhan.com/v1/calendar/2026/12?latitude=24.714&longitude=46.675&method=4&timezonestring=Asia%2FRiyadh&calendarMethod=UAQ'].map(async url=>{
- try{const r=await fetch(url,{signal:AbortSignal.timeout(15000)});
- const t=await r.text();console.log('PUBLIC CHECK',url,r.status,r.url,r.headers.get('server'),t.match(/<title>([^<]*)<\/title>/i)?.[1]?.slice(0,90)||t.slice(0,45))}catch(e){console.log('PUBLIC CHECK',url,e.cause?.code||e.message)}
- }));
-}
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=http.createServer((req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1'),request=decodeURIComponent(u.pathname),file=path.resolve(ROOT,'.'+(request==='/'?'/index.html':request));
@@ -89,6 +81,16 @@ try{
  assert.match(await page.locator('#qiblaNeedle').getAttribute('style'),/rotate\(24/);
  await open('#library');
  assert.equal(await page.locator('.surah-card').count(),114,'114 surahs visible in dedicated index');
+ await page.locator('[data-index=juz]').click();assert.equal(await page.locator('.surah-card').count(),30);
+ await page.locator('[data-index=sura]').click();
+ await page.route('https://quranenc.com/api/v1/translation/aya/arabic_seraj/2/19',route=>route.fulfill({headers:{'Access-Control-Allow-Origin':'*'},json:{result:{sura:'2',aya:'19',translation:'TEST GLOSSARY'}}}));
+ await page.locator('.quick-study summary').click();
+ await page.locator('#studyLookup select[name=chapter]').selectOption('2');
+ await page.locator('#studyLookup input').fill('19');
+ await page.locator('#studyLookup select[name=book]').selectOption('arabic_seraj');
+ await page.locator('#studyLookup button').click();
+ await page.locator('#studyPanel').filter({hasText:'TEST GLOSSARY'}).waitFor();
+ await page.locator('#drawerClose').click();
 
  await page.locator('#mainSearch').fill('الرحمن');
  await page.locator('.search-suggestions:not([hidden])').waitFor();
@@ -224,6 +226,15 @@ try{
  await page.reload();await page.locator('#readerSelect').waitFor();assert.equal(await page.locator('#readerSelect').inputValue(),extra,'Saved extra reciter survives reload');
  assert.equal(await page.locator('#audioAyah').count(),1);
  assert.equal(await page.evaluate(()=>AudioEngine.RECITERS.filter(x=>x.type==='surah').length),0);
+ let attempts=0;
+ await page.route('https://api.mp3quran.net/v4/recitations/**',route=>{
+  attempts++;
+  return route.fulfill({status:attempts===1?202:404,headers:{'Access-Control-Allow-Origin':'*'},body:''});
+ });
+ await page.locator('[data-audiomode="one"]').click();
+ await page.locator('.recording-fallback').waitFor();
+ assert.equal(attempts,2);assert.equal(await page.locator('#recordingType').inputValue(),'clip');
+ await page.locator('#dockStop').click();
  await page.locator('#recordingType').selectOption('surah');
  await page.locator('[data-audiomode="surah"]').waitFor();
  assert.equal(await page.locator('[data-audiomode="one"]').count(),0,'Whole-surah recorder must not promise single ayah playback');

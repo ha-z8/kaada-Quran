@@ -313,3 +313,19 @@ body[data-paper=paper] .quran-page{box-shadow:none}
  .size-controls{gap:7px}
  .session-choices button{line-height:1.5}
 }
+#drawerText.ink-verse,.devotion-text.ink-verse{text-wrap:balance}
+.ink-verse span[data-ink]{margin-inline:1.5px}
+#dockStatus:has(.recording-fallback){white-space:normal;overflow:visible}
+.recording-fallback{color:var(--green);text-decoration:underline;background:transparent;border:none;font-weight:bold;white-space:normal;line-height:1.45;padding:3px}
+.quick-study{margin:12px 0;padding:15px 17px;background:var(--surface);border:1px solid var(--line);border-radius:15px}
+.quick-study summary{color:var(--green);font-weight:650;cursor:pointer}
+.quick-study small{color:var(--muted);font-weight:400;margin-inline-start:9px}
+.quick-study .ui-icon{margin-inline-end:5px}
+#studyLookup{display:grid;gap:12px;grid-template-columns:1fr 90px 1.3fr auto;align-items:end;margin:16px 0 4px}
+#studyLookup label{display:grid;gap:5px;font-size:13px;color:var(--muted);min-width:0}
+#studyLookup :is(select,input){width:100%;min-width:0}
+@media(max-width:700px){
+ #studyLookup{grid-template-columns:1fr 88px}
+ #studyLookup :is(label:last-of-type,button){grid-column:1/-1}
+ .quick-study small{display:block;margin:4px 18px 0}
+}

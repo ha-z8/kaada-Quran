@@ -65,6 +65,7 @@ function route(){
   state.page=printedPage(state.surah,state.ayah);
  }else state.view=['home','library','plan','qibla','adhkar','audio','saved','tasbih','settings','sources','prayer','rotation','fatwa','storage'].includes(v)?v:'home';
  render();
+ if(v==='settings'&&['prayerSettings','iqamaPrefs','offlineSettings'].includes(parts[1]))requestAnimationFrame(()=>$(parts[1])?.scrollIntoView({block:'start'}));
  if(state.view==='quran'&&v==='quran'){const key='ayah-'+state.surah+'-'+state.ayah;requestAnimationFrame(()=>{const node=$(key);if(node&&state.view==='quran'&&state.ayah>1)node.scrollIntoView({block:'center',behavior:'auto'})})}
 }
 function render(){
@@ -125,7 +126,7 @@ function complexServices(){
 }
 function renderHome(){
  const tile=(id,title,sub,attr='data-go')=>'<button class="feature" '+attr+'="'+id+'"><span class="feature-icon">'+uiIcon(id)+'</span><span class="feature-label"><strong>'+title+'</strong><small>'+sub+'</small></span><span class="tile-arrow">'+uiIcon('chevron')+'</span></button>';
- $('content').innerHTML='<div class="home-layout new-home"><section class="home-masthead"><div class="masthead-heading"><div><span class="overline">منصة القرآن الكريم</span><h1>وردك اليومي</h1></div><div class="masthead-date" id="homeDateLine"></div></div><div id="homePrayer"></div></section><section class="home-calendar-wrap" id="homeCalendar"></section><div class="home-featured"><section class="resume-card"><div class="resume-info"><span class="overline">المصحف الشريف</span><h2>سورة '+esc(surah(state.last.s).name)+'</h2><p>آخر موضع محفوظ · الآية '+num(state.last.a)+'</p><div class="resume-buttons"><button class="btn primary" data-resume>'+uiIcon('book')+' متابعة القراءة</button><a class="btn" href="#library">'+uiIcon('list')+' الفهرس</a></div></div><div class="resume-art">'+Reading.cover()+'</div></section><section id="dailyDevotion" class="daily-devotion"></section></div><section class="home-section"><div class="section-head"><h2>الأذكار اليومية</h2><a href="#adhkar">جميع الأذكار '+uiIcon('chevron')+'</a></div><div class="daily-grid">'+tile('morning','أذكار الصباح','ورد الصباح','data-devotion')+tile('evening','أذكار المساء','ورد المساء','data-devotion')+tile('sleep','أذكار النوم','قبل النوم','data-devotion')+tile('prayers','أذكار الصلاة','بعد الصلاة','data-devotion')+'</div></section><section class="home-section"><div class="section-head"><h2>الخدمات</h2></div><div class="home-links">'+tile('plan','خطة الختمة','تنظيم القراءة')+tile('qibla','القبلة','اتجاه الكعبة')+tile('tasbih','المسبحة','عداد الذكر')+'</div></section>'+complexServices()+'</div>';
+ $('content').innerHTML='<div class="home-layout new-home"><section class="home-masthead"><div class="masthead-heading"><div><span class="overline">منصة القرآن الكريم</span><h1>وردك اليومي</h1></div><div class="masthead-date" id="homeDateLine"></div></div><div id="homePrayer"></div></section><section class="home-calendar-wrap" id="homeCalendar"></section><div class="home-featured"><section class="resume-card"><div class="resume-info"><span class="overline">المصحف الشريف</span><h2>سورة '+esc(surah(state.last.s).name)+'</h2><p>آخر موضع محفوظ · الآية '+num(state.last.a)+'</p><div class="resume-buttons"><button class="btn primary" data-resume>'+uiIcon('book')+' متابعة القراءة</button><a class="btn" href="#library">'+uiIcon('list')+' الفهرس</a></div></div><div class="resume-art">'+Reading.cover()+'</div></section><section id="dailyDevotion" class="daily-devotion"></section></div><section class="home-section"><div class="section-head"><h2>الأذكار اليومية</h2><a href="#adhkar">جميع الأذكار '+uiIcon('chevron')+'</a></div><div class="daily-grid">'+tile('morning','أذكار الصباح','ورد الصباح','data-devotion')+tile('evening','أذكار المساء','ورد المساء','data-devotion')+tile('sleep','أذكار النوم','قبل النوم','data-devotion')+tile('prayers','أذكار الصلاة','بعد الصلاة','data-devotion')+'</div></section><section class="home-section"><div class="section-head"><h2>الخدمات</h2></div><div class="home-links">'+tile('plan','خطة الختمة','تنظيم القراءة')+tile('qibla','القبلة','اتجاه الكعبة')+tile('tasbih','المسبحة','عداد الذكر')+'</div></section>'+Reading.studyTools()+complexServices()+'</div>';
  const dates=CalendarView.formatBoth();$('homeDateLine').textContent=dates.hijri+' · '+dates.gregorian;
 }
 function renderSaved(){
@@ -291,6 +292,7 @@ function renderHisn(){
 }
 function renderAudio(){
  const r=AudioEngine.reciter(),prefs=AudioEngine.getPreferences(),chapterOnly=r.type==='surah';
+ if(r.chapters?.length&&!r.chapters.includes(state.surah)){state.surah=r.chapters[0];state.ayah=1;toast('السورة السابقة غير متاحة لهذا القارئ. اختر من السور المتاحة.')}
  const surahs=state.quran.map(s=>'<option value="'+s.id+'" '+(r.chapters&&!r.chapters.includes(s.id)?'disabled ':'')+(s.id===state.surah?'selected':'')+'>'+esc(s.name)+'</option>').join('');
  const playButtons=chapterOnly?'<button class="btn primary" data-audiomode="surah">'+uiIcon('play')+' تشغيل السورة</button><button class="btn" data-audiomode="quran">'+uiIcon('play')+' متابعة السور</button>':'<button class="btn primary" data-audiomode="one">'+uiIcon('play')+' الآية فقط</button><button class="btn" data-audiomode="surah">'+uiIcon('play')+' نهاية السورة</button><button class="btn" data-audiomode="quran">'+uiIcon('play')+' نهاية القرآن</button>';
  const verseField=chapterOnly?'':'<label for="audioAyah">الآية</label><input class="input" id="audioAyah" type="number" min="1" max="'+surah(state.surah).verses.length+'" value="'+state.ayah+'">';
@@ -369,7 +371,13 @@ function paintVerses(scroll=false){
 }
 function followAudio(v){state.playing=v?v.s+':'+v.id:null;if(state.view!=='quran'){return}if(v){const page=printedPage(v.s,v.id);if(state.surah!==v.s||(state.mode==='mushaf'&&state.page!==page)){state.surah=v.s;state.page=page;state.ayah=v.id;history.replaceState(null,'','#quran/'+v.s+'/'+v.id);render()}}paintVerses(Boolean(v))}
 function closeDrawer(){state.selected=null;document.body.classList.remove('verse-open');$('verseDrawer').hidden=true;$('overlay').hidden=true}
-function openDrawer(s,a){const v=verse(s,a);if(!v)return;state.selected={s,a};$('drawerTitle').textContent='سورة '+surah(s).name+' · الآية '+num(a);Reading.inkVerse($('drawerText'),s,a,basmala({...v,s}).text);$('drawerBookmark').innerHTML=uiIcon('saved')+(state.marks.includes(s+':'+a)?' إزالة العلامة':' حفظ العلامة');document.body.classList.add('verse-open');$('verseDrawer').hidden=false;$('overlay').hidden=false;$('verseDrawer').scrollTop=0;VerseStudy.reset(s,a);updateDrawerAudio()}
+function openDrawer(s,a){const v=verse(s,a);if(!v)return;state.selected={s,a};$('drawerTitle').textContent='سورة '+surah(s).name+' · الآية '+num(a);Reading.inkVerse($('drawerText'),s,a,basmala({...v,s}).text);$('drawerBookmark').innerHTML=uiIcon('saved')+(state.marks.includes(s+':'+a)?' إزالة العلامة':' حفظ العلامة');document.body.classList.add('verse-open');$('verseDrawer').hidden=false;$('overlay').hidden=false;$('verseDrawer').scrollTop=0;VerseStudy.reset(s,a);updateDrawerAudio();
+ const drawer=$('verseDrawer');
+ let plan=$('versePlan');
+ if(!plan){plan=document.createElement('div');plan.id='versePlan';drawer.append(plan)}
+ plan.hidden=state.view!=='quran'||state.mode==='mushaf';
+ if(!plan.hidden)WorshipTools.inline(printedPage(s,a),plan,false);else plan.replaceChildren();
+}
 function mark(s,a){const key=s+':'+a;state.marks=state.marks.includes(key)?state.marks.filter(v=>v!==key):[...state.marks,key];save('marks',state.marks);toast('تم تحديث العلامة المرجعية');closeDrawer();render()}
 function pair(text){const [s,a]=String(text).split(':').map(Number);return verse(s,a)?{s,a}:null}
 function searchView(value){

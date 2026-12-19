@@ -155,7 +155,7 @@ const VerseStudy=(()=>{
   document.getElementById('studyTafsir').onclick=()=>tafsir();
   document.getElementById('studyAsbab').onclick=reason;
  });
- return {index,references:()=>reports.map(r=>[r.s+':'+r.start,r]),reset(s,a){
+ return {index,tafsir,reason,references:()=>reports.map(r=>[r.s+':'+r.start,r]),reset(s,a){
   selected={s,a};activate(null);
   document.getElementById('studyAsbab').classList.toggle('has-report',!!find(s,a));
  }};
@@ -168,7 +168,14 @@ const PrayerView=(()=>{
  function setPref(p){try{localStorage.setItem('wird9:prayer-pref',JSON.stringify(p))}catch{}OfflineKit.startAuto(true)}
  function status(t){const el=document.getElementById('prayerStatus');if(el)el.textContent=t}
  const cities=['الرياض','مكة المكرمة','المدينة المنورة','جدة','الدمام','أبها','تبوك','الحريق','الطائف','بريدة','حائل','جازان','نجران','سكاكا','عرعر','الخرج','الأحساء','الخبر','القطيف','ينبع','الجبيل','الباحة','القريات','حفر الباطن'];
- function currentPreference(){const old=getPref();return old&&!old.default&&(old.city||Number.isFinite(old.lat))?old:{city:'الطائف',default:true}}
+ function currentPreference(){
+  const old=getPref();
+  if(old&&!old.default){
+   if(typeof old.city==='string'&&old.city.trim())return {city:old.city};
+   if(Number.isFinite(old.lat)&&Number.isFinite(old.lon)&&Math.abs(old.lat)<=90&&Math.abs(old.lon)<=180)return old;
+  }
+  return {city:'الطائف',default:true};
+ }
  function settings(id){const mount=document.getElementById(id);if(!mount)return;const p=currentPreference();mount.innerHTML='<section class="audio-card location-settings"><h2>مواقيت الصلاة والموقع</h2><p class="muted">تُعرض المواقيت تلقائيًا في الرئيسية. الافتراضي الطائف. عند التحديد التلقائي نستخدم إحداثيات تقريبية لحساب المواقيت عبر AlAdhan بتوقيت السعودية.</p><label for="prayerCity">المدينة</label><input id="prayerCity" class="input" list="saCities" placeholder="مدينة سعودية"><datalist id="saCities">'+cities.map(c=>'<option>'+c+'</option>').join('')+'</datalist><div class="chips"><button id="prayerManual" class="btn primary">حفظ المدينة</button><button id="prayerGPS" class="btn">'+uiIcon('location')+' استخدام الموقع الحالي</button></div><p id="locationStatus" role="status" class="muted"></p><p class="muted">طريقة الحساب: أم القرى · ١٢ ساعة.</p></section>';
  iqamaSettings(mount);
  const city=document.getElementById('prayerCity'),msg=document.getElementById('locationStatus');city.value=p.city||'';msg.textContent=p.city?(p.default?'الطائف — افتراضي':p.city):'تلقائي · '+(p.label||'الموقع المحفوظ');
@@ -178,7 +185,7 @@ const PrayerView=(()=>{
   const request=++serial;gps.disabled=true;msg.textContent='جارٍ تحديد موقعك…';
   try{
    const c=await WorshipTools.locate();if(request!==serial||!mount.isConnected)return;
-   const loc=coordinates(c);setPref(loc);city.value='';
+   const loc=coordinates(c);lastLocationCheck=Date.now();setPref(loc);city.value='';
    msg.textContent='تم تفعيل التحديد التلقائي · '+loc.label+' · الدقة نحو '+num(Math.ceil(c.accuracy))+' م';
   }catch(e){if(request===serial)msg.textContent=e.message}finally{gps.disabled=false}
  };
@@ -202,7 +209,7 @@ const PrayerView=(()=>{
  }
  function render(target='content'){
  const mount=document.getElementById(target);if(!mount)return;activeDate=day();activePref=currentPreference();
- mount.innerHTML='<section class="prayer-panel '+(target==='homePrayer'?'prayer-compact':'')+'"><div class="panel-heading"><div><span class="overline">تقويم أم القرى</span><h2>مواقيت الصلاة</h2></div><a href="#settings" class="prayer-settings-link" aria-label="إعدادات مواقيت الصلاة">'+uiIcon('settings')+' <span>الموقع</span></a><span id="prayerDayLabel" class="date-chip"></span></div><p id="prayerStatus" role="status" class="prayer-meta"></p><div id="nextPrayer" aria-live="off" class="next-prayer-banner" hidden></div><div id="prayerTimes" class="prayer-grid"></div><p class="prayer-meta prayer-attribution">الإقامة تقديرية وتختلف حسب المسجد · <a href="#settings">ضبط المدد</a></p></section>';
+ mount.innerHTML='<section class="prayer-panel '+(target==='homePrayer'?'prayer-compact':'')+'"><div class="panel-heading"><div><span class="overline">تقويم أم القرى</span><h2>مواقيت الصلاة</h2></div><a href="#settings/prayerSettings" class="prayer-settings-link" aria-label="إعدادات مواقيت الصلاة">'+uiIcon('settings')+' <span>الموقع</span></a><span id="prayerDayLabel" class="date-chip"></span></div><p id="prayerStatus" role="status" class="prayer-meta"></p><div id="nextPrayer" aria-live="off" class="next-prayer-banner" hidden></div><div id="prayerTimes" class="prayer-grid"></div><p class="prayer-meta prayer-attribution">الإقامة تقديرية وتختلف حسب المسجد · <a href="#settings/iqamaPrefs">ضبط المدد</a></p></section>';
  label();load(activePref);refreshLocation(activePref,mount);
  }
  function label(){const el=document.getElementById('prayerDayLabel');if(el){const [d,m,y]=(activeDate||day()).split('-').map(Number),dates=CalendarView.formatBoth(new Date(Date.UTC(y,m-1,d,12)));el.classList.toggle('chosen-date',activeDate!==day());el.textContent=dates.hijri+' · '+dates.gregorian}}
