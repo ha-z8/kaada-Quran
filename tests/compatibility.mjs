@@ -1,9 +1,10 @@
+import securityHeaders from '../security-policy.js';
 import { chromium, firefox, webkit } from 'playwright';
 import http from 'node:http';import fs from 'node:fs';import path from 'node:path';import assert from 'node:assert/strict';
 const ROOT=process.cwd(),engine=process.env.BROWSER||'chromium';
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.webp':'image/webp','.webmanifest':'application/manifest+json'};
 let disconnected=false;
-const server=http.createServer((req,res)=>{if(disconnected){req.socket.destroy();return}const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname),file=path.resolve(ROOT,'.'+(p==='/'?'/index.html':p));if(!file.startsWith(ROOT+path.sep)){res.writeHead(403).end();return}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404).end();return}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(data)})});
+const server=http.createServer((req,res)=>{for(const [key,value] of Object.entries(securityHeaders))res.setHeader(key,value);if(disconnected){req.socket.destroy();return}const p=decodeURIComponent(new URL(req.url,'http://localhost').pathname),file=path.resolve(ROOT,'.'+(p==='/'?'/index.html':p));if(!file.startsWith(ROOT+path.sep)){res.writeHead(403).end();return}fs.readFile(file,(err,data)=>{if(err){res.writeHead(404).end();return}res.writeHead(200,{'Content-Type':types[path.extname(file)]||'application/octet-stream'});res.end(data)})});
 await new Promise(r=>server.listen(39394,'127.0.0.1',r));
 const browser=await ({chromium,firefox,webkit}[engine]).launch({headless:true});
 const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.addInitScript(()=>{try{localStorage.setItem('quran:auto-save','off')}catch{}});

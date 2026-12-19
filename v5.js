@@ -4,7 +4,12 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const norm=v=>String(v??'').normalize('NFKD').replace(/[\u064b-\u065f\u0670\u06d6-\u06ed]/g,'').replace(/[أإآٱ]/g,'ا').replace(/ى/g,'ي').replace(/ـ/g,'').replace(/\s+/g,' ').trim().toLowerCase();
 const num=v=>Number(v).toLocaleString('ar-SA');
 const dayKey=()=>{const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')};
-function get(k,defaultValue){for(const name of ['wird5:'+k,'wird4:'+k])try{const raw=localStorage.getItem(name);if(raw!==null)return JSON.parse(raw)}catch{}return defaultValue}
+function get(k,defaultValue){for(const name of ['wird5:'+k,'wird4:'+k])try{const raw=localStorage.getItem(name);if(raw!==null){
+ const value=JSON.parse(raw);
+ if(Array.isArray(defaultValue)){if(Array.isArray(value))return value}
+ else if(defaultValue&&typeof defaultValue==='object'){if(value&&typeof value==='object'&&!Array.isArray(value))return value}
+ else if(typeof value===typeof defaultValue&&(typeof value!=='number'||Number.isFinite(value)))return value
+ }}catch{}return defaultValue}
 function save(k,v){try{localStorage.setItem('wird5:'+k,JSON.stringify(v))}catch{}}
 const state={quran:[],hisn:[],flat:[],pages:[],qcfIndex:null,view:'home',surah:1,ayah:1,page:1,chapter:0,hisnFilter:'all',hisnSearch:'',mode:(()=>{const saved=get('mode','mushaf');return saved==='printed'?'mushaf':['mushaf','plain','verses'].includes(saved)?saved:'mushaf'})(),font:(()=>{const f=get('font','Hafs');return ['Naskh','Hafs','Digital'].includes(f)?f:'Hafs'})(),size:get('size',32),dark:get('dark',false),marks:get('marks',[]),last:get('last',{s:1,a:1}),fav:get('fav',[]),counts:get('counts-day-'+dayKey(),{}),reciter:get('reciter','ar.sudais'),selected:null,search:'',searchTarget:null,playing:null};
 // Validate the saved reader only after loading the full catalog.
@@ -166,7 +171,8 @@ async function pageFont(page){
  const family='Madinah'+page;
  if([...document.fonts].some(f=>f.family===family&&f.status==='loaded'))return family;
  const url='./fonts/qcf/QCF2'+String(page).padStart(3,'0')+'.ttf';
- const face=await new FontFace(family,'url("'+url+'")').load();
+ const bytes=await AssetIntegrity.fetchBytes(url);
+ const face=await new FontFace(family,bytes).load();
  document.fonts.add(face);
  return family;
 }
@@ -211,7 +217,7 @@ async function upgradeMushaf(page){
  const fallback=()=>{if(status?.isConnected)status.textContent='عرض عثماني متصل؛ تعذر مطابقة بيانات أسطر هذه الصفحة.'};
  try{
  const url='./data/mushaf/pages/page-'+String(page).padStart(3,'0')+'.json';const res=await OfflineKit.localPage(url)||await fetch(url);if(!res.ok){fallback();return}
- const layout=await res.json();if(!target.isConnected||state.page!==page||state.mode!=='mushaf'||layout.page!==page)return;
+ const layout=await AssetIntegrity.json(url,res);if(!target.isConnected||state.page!==page||state.mode!=='mushaf'||layout.page!==page)return;
  const canonical=new Map(state.pages[page].map(v=>[v.s+':'+v.id,basmala(v).text.trim().split(/\s+/)]));
  // A standalone Quranic stop symbol is visually attached to the previous
  // orthographic word but its original code points remain unchanged.
@@ -342,12 +348,13 @@ function downloadQCFOffline(signal,progress=()=>{}){
        const response=await fetch(url,{cache:pass?'reload':'default',signal:signal?AbortSignal.any([signal,timeout]):timeout});
        if(response.status===429||response.status===503){
         const retry=Number(response.headers.get('Retry-After'))||3;
-        slowDown(Math.max(1000,retry*1000));
+        slowDown(Math.min(30000,Math.max(1000,retry*1000)));
        }
        if(!response.ok)throw Error('font');
        const bytes=await response.arrayBuffer();
        if(bytes.byteLength<10000||new DataView(bytes).getUint32(0)!==65536)throw Error('ttf');
-       if(!await cache.match(url))await cache.put(url,new Response(bytes,{headers:{'Content-Type':'font/ttf'}}));
+       if(!await AssetIntegrity.verify(url,bytes))throw Error('font integrity');
+       await cache.put(url,new Response(bytes,{headers:{'Content-Type':'font/ttf'}}));
        failures=0;
        if(++done%5===0||done===604)notify();
       }catch(e){
@@ -368,7 +375,7 @@ function downloadQCFOffline(signal,progress=()=>{}){
 }
 const TASBIH_ITEMS=['سُبْحَانَ اللَّهِ','الْحَمْدُ لِلَّهِ','اللَّهُ أَكْبَرُ','لَا إِلَهَ إِلَّا اللَّهُ','أَسْتَغْفِرُ اللَّهَ','سُبْحَانَ اللَّهِ وَبِحَمْدِهِ'];
 function renderTasbih(){
- const selection=get('tasbih-selection',0),counts=get('tasbih-counts',{}),goal=get('tasbih-goal',33),n=Number(counts[selection])||0;
+ const raw=get('tasbih-selection',0),selection=Number.isInteger(raw)&&raw>=0&&raw<TASBIH_ITEMS.length?raw:0,counts=get('tasbih-counts',{}),goal=[33,100,300,1000].includes(get('tasbih-goal',33))?get('tasbih-goal',33):33,n=Math.max(0,Number(counts[selection])||0);
  const today=new Date().toLocaleDateString('en-CA'),daily=get('tasbih-daily',{date:today,total:0});
  const totalToday=daily.date===today?daily.total:0;
  $('content').innerHTML='<div class="section-head"><h2>المسبحة</h2><span>محفوظة على جهازك</span></div><section class="tasbih-panel"><div class="tasbih-options"><label>الذكر <select id="tasbihSelect">'+TASBIH_ITEMS.map((t,i)=>'<option value="'+i+'" '+(i===selection?'selected':'')+'>'+esc(t)+'</option>').join('')+'</select></label><label>الهدف <select id="tasbihGoal">'+[33,100,300,1000].map(x=>'<option value="'+x+'" '+(x===goal?'selected':'')+'>'+num(x)+'</option>').join('')+'</select></label></div><div class="tasbih-word">'+esc(TASBIH_ITEMS[selection])+'</div><button class="tasbih-button" data-tasbih-add aria-label="تسبيح، اضغط للزيادة"><small>اضغط للتسبيح</small><strong>'+num(n)+'</strong><span>الهدف '+num(goal)+'</span></button><div class="progressbar"><div style="width:'+Math.min(100,n/goal*100)+'%"></div></div><p class="tasbih-today">أذكار اليوم: <strong>'+num(totalToday)+'</strong></p><div class="chips tasbih-actions"><button class="btn" data-tasbih-minus>تراجع</button><button class="btn" data-tasbih-reset>تصفير</button><button class="btn primary" data-tasbih-next>الذكر التالي ←</button></div><small class="muted">يمكنك استخدام مفتاح المسافة في الكمبيوتر للعدّ.</small></section>';
@@ -493,7 +500,7 @@ async function init(){
   events();AudioEngine.init();look();
   const [qr,hr]=await Promise.all([fetch('./data/quran.json'),fetch('./data/hisn.json')]);
   if(!qr.ok||!hr.ok){const status=(!qr.ok?qr:hr).status;SiteErrors.show(status===404?'data':status,true);return}
-  const [q,h]=await Promise.all([qr.json(),hr.json()]);
+  const [q,h]=await Promise.all([AssetIntegrity.json('./data/quran.json',qr),AssetIntegrity.json('./data/hisn.json',hr)]);
   if(!Array.isArray(q)||q.length!==114||q.reduce((n,s)=>n+s.verses.length,0)!==6236)throw Error('بيانات المصحف غير مكتملة');
   if(!Array.isArray(h)||h.length<100)throw Error('بيانات الأذكار غير مكتملة');
   state.quran=q.map(s=>({...s,name:surahLabels[s.id-1]}));state.hisn=h;state.pages=Array.from({length:605},()=>[]);
@@ -506,14 +513,14 @@ async function init(){
   if(state.pages.slice(1).some(p=>!p.length))throw Error('بيانات إحدى الصفحات ناقصة');
   try{
    const res=await fetch('./data/reciters-extra.json');
-   if(res.ok){const catalog=await res.json();AudioEngine.setExtras(catalog.reciters)}
+   if(res.ok){const catalog=await AssetIntegrity.json('./data/reciters-extra.json',res);AudioEngine.setExtras(catalog.reciters)}
   }catch{}
   if(!AudioEngine.RECITERS.some(r=>r.id===state.reciter)){state.reciter='ar.sudais';save('reciter',state.reciter)}
-  if(!Array.isArray(state.marks))state.marks=[];if(!Array.isArray(state.fav))state.fav=[];if(!state.counts||typeof state.counts!=='object')state.counts={};state.size=Math.max(22,Math.min(46,Number(state.size)||32));
-  if(!verse(state.last?.s,state.last?.a))state.last={s:1,a:1};
+  state.marks=Array.isArray(state.marks)?state.marks.filter(k=>typeof k==='string'&&/^\d{1,3}:\d{1,3}$/.test(k)&&verse(...k.split(':').map(Number))):[];state.fav=Array.isArray(state.fav)?state.fav.filter(k=>typeof k==='string'&&/^\d{1,3}:\d{1,3}$/.test(k)):[];if(!state.counts||typeof state.counts!=='object'||Array.isArray(state.counts))state.counts={};state.size=Math.max(22,Math.min(46,Number(state.size)||32));
+  if(!verse(state.last?.s,state.last?.a))state.last={s:1,a:1};else state.last={s:Number(state.last.s),a:Number(state.last.a)};
   try{
    const res=await fetch('./data/mushaf/verse-page-index.json');
-   if(res.ok){const idx=await res.json();if(idx.version===1&&idx.firstByPage?.length===604&&idx.overrides)state.qcfIndex=idx;}
+   if(res.ok){const idx=await AssetIntegrity.json('./data/mushaf/verse-page-index.json',res);if(idx.version===1&&idx.firstByPage?.length===604&&idx.overrides)state.qcfIndex=idx;}
   }catch{}
   // Align the Unicode fallback and the interactive page with the same verified page index.
   if(state.qcfIndex){

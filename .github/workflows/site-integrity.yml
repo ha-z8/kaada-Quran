@@ -56,3 +56,5 @@ jobs:
         run: node tests/font-audit.mjs
       - name: Audit every Quran ayah and every QCF word / marker
         run: node tests/quran-integrity.mjs
+      - name: Verify security headers and pinned reading assets
+        run: node tests/security.mjs

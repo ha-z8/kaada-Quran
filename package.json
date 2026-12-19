@@ -15,7 +15,7 @@
     "test:desktop-assets": "node tests/desktop-assets.mjs"
   },
   "devDependencies": {
-    "electron": "^35.0.0",
+    "electron": "45.8.2",
     "electron-builder": "^26.18.0",
     "sharp": "^0.34.0",
     "png-to-ico": "^2.1.8",
@@ -55,7 +55,9 @@
       "calendar.js",
       "worship-tools.js",
       "ui-icons.js",
-      "knowledge.js"
+      "knowledge.js",
+      "asset-integrity.js",
+      "security-policy.js"
     ],
     "extraResources": [
       {

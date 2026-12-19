@@ -1,0 +1,16 @@
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self' 'sha256-T0ejeNdxYUZIS6IW55CedeXmqqmanY3KttRaJ7QY6aU='; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data: blob:; connect-src 'self' https://quranenc.com https://everyayah.com https://cdn.islamic.network https://api.mp3quran.net https://cdn.mp3quran.net; media-src 'self' blob: https://quranenc.com https://everyayah.com https://cdn.islamic.network https://api.mp3quran.net https://cdn.mp3quran.net; manifest-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'; frame-src 'none'
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Strict-Transport-Security: max-age=31536000
+  Permissions-Policy: camera=(), microphone=(), payment=(), usb=(), geolocation=(self), accelerometer=(self), gyroscope=(self), magnetometer=(self)
+  Cross-Origin-Opener-Policy: same-origin
+/sw.js
+  Cache-Control: no-cache
+/
+  Cache-Control: no-cache
+/index
+  Cache-Control: no-cache
+/index.html
+  Cache-Control: no-cache

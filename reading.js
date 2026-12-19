@@ -53,7 +53,7 @@ const Reading=(()=>{
   try{
    const r=await OfflineKit.localPage(path)||await fetch(path);
    if(!r.ok)return;
-   const layout=await r.json();if(layout.page!==page)return;
+   const layout=await AssetIntegrity.json(path,r);if(layout.page!==page)return;
    const glyphs=layout.lines.flatMap(l=>l.words||[]).filter(w=>w.location.startsWith(s+':'+a+':'));
    const tokens=[];
    for(const word of text.trim().split(/\s+/u)){

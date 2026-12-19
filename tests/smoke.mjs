@@ -1,3 +1,4 @@
+import securityHeaders from '../security-policy.js';
 import {chromium} from 'playwright';
 import http from 'node:http';
 import fs from 'node:fs';
@@ -7,7 +8,7 @@ import assert from 'node:assert/strict';
 const ROOT=process.cwd();
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.webmanifest':'application/manifest+json'};
 const firstAttempts=new Set();
-const server=http.createServer((req,res)=>{
+const server=http.createServer((req,res)=>{for(const [key,value] of Object.entries(securityHeaders))res.setHeader(key,value);
  const u=new URL(req.url,'http://127.0.0.1'),request=decodeURIComponent(u.pathname),file=path.resolve(ROOT,'.'+(request==='/'?'/index.html':request));
  if(/^\/fonts\/qcf\/QCF24[0-1]\d\.ttf$/.test(request)&&!firstAttempts.has(request)){
   firstAttempts.add(request);res.writeHead(502).end();return;
@@ -27,9 +28,30 @@ try{
  // Register external fixtures before service worker activation, and verify the requested verse.
  let tafsirRequests=0;
  await ctx.route('https://quranenc.com/api/v1/translation/aya/arabic_moyassar/2/255',route=>{tafsirRequests++;return route.fulfill({status:200,headers:{'Access-Control-Allow-Origin':'*'},json:{result:{sura:'2',aya:'255',translation:'TEST FIXTURE ONLY',footnotes:''}}})});
+ // Isolate a modified response in the test environment. The app must refuse it.
+ const altered=await browser.newContext({serviceWorkers:'block'});
+ await altered.addInitScript(()=>localStorage.setItem('quran:auto-save','off'));
+ const alteredPage=await altered.newPage();
+ await alteredPage.route('**/data/quran.json',route=>{
+  const q=JSON.parse(fs.readFileSync(path.join(ROOT,'data/quran.json'),'utf8'));
+  q[0].verses[0].text='TEST ALTERED CONTENT';
+  return route.fulfill({status:200,contentType:'application/json',json:q});
+ });
+ await alteredPage.goto(BASE+'/');
+ await alteredPage.locator('[data-error="data"]').waitFor();
+ assert.equal(await alteredPage.locator('.home-layout').count(),0);
+ await altered.close();
  await open('');
  await page.locator('.prayer-hour strong').first().waitFor();
  await page.locator('.home-layout').waitFor();
+ // Inline script must be blocked by the deployed policy. A harmless sentinel is used.
+ assert.equal(await page.evaluate(async()=>{
+  const script=document.createElement('script');script.textContent='window.__inlineTest=1';
+  document.head.append(script);await new Promise(r=>setTimeout(r,25));script.remove();
+  return !!window.__inlineTest;
+ }),false);
+ assert.equal(await page.evaluate(()=>AssetIntegrity.verify('/data/quran.json',new TextEncoder().encode('tampered').buffer)),false);
+
  await page.waitForFunction(()=>document.getElementById('prayerStatus')?.textContent.includes('الطائف'));
  assert.ok((await page.locator('#siteHijri').innerText()).length>4);assert.ok((await page.locator('#siteGregorian').innerText()).length>4);assert.match(await page.locator('#siteClockPeriod').innerText(),/^[صم]$/);
  assert.equal(await page.locator('#nav > a[data-view="fatwa"]').count(),1);
