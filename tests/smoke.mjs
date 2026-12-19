@@ -5,6 +5,10 @@ import path from 'node:path';
 import assert from 'node:assert/strict';
 
 const ROOT=process.cwd();
+if(process.env.GITHUB_ACTIONS)await Promise.all(['https://kaada.website/','https://www.kaada.website/','https://quran.kaada.website/','https://kaada-quran.pages.dev/','https://qurancomplex.gov.sa/mushaf-printing','https://qurancomplex.gov.sa/kfgqpc-books-muyassarghareeb/','https://qurancomplex.gov.sa/mushaf-braille','https://qc-dev.qurancomplex.gov.sa/quran-audio-translations/','https://api.aladhan.com/v1/timings/19-12-2026?latitude=24.714&longitude=46.675&method=4&timezonestring=Asia%2FRiyadh&calendarMethod=UAQ','https://quranenc.com/api/v1/translations/list/?localization=ar'].map(async url=>{
+ try{const r=await fetch(url,{signal:AbortSignal.timeout(12000)});
+ const t=await r.text();console.log('PUBLIC CHECK',url,r.status,r.url,r.headers.get('server'),r.headers.get('access-control-allow-origin'),t.match(/<title>([^<]*)<\/title>/i)?.[1]?.slice(0,90)||t.slice(0,45),t.match(/v5.js\?v=[0-9.]+/)?.[0],t.match(/arabic_seraj.{0,120}/)?.[0])}catch(e){console.log('PUBLIC CHECK',url,e.cause?.code||e.message)}
+}));
 const types={'.html':'text/html; charset=utf-8','.css':'text/css','.js':'application/javascript','.json':'application/json','.svg':'image/svg+xml','.woff2':'font/woff2','.ttf':'font/ttf','.png':'image/png','.webmanifest':'application/manifest+json'};
 const server=http.createServer((req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1'),request=decodeURIComponent(u.pathname),file=path.resolve(ROOT,'.'+(request==='/'?'/index.html':request));
@@ -340,13 +344,3 @@ try{
  assert.deepEqual(errors,[],'No uncaught JavaScript errors');
  console.log('PASS: Quran safe Unicode 200 ayahs, PUA blocked, adhkar, daily tasbih, 21 requested reciters, search, offline, responsive');
 }finally{await browser.close();server.close()}
-
-try{
- const result=await(await fetch('https://quranenc.com/api/v1/translations/list/ar?localization=ar',{signal:AbortSignal.timeout(9000)})).json();
- console.log('BOOKS',JSON.stringify(result.translations?.map(x=>[x.key,x.version])||result).slice(0,780));
-}catch{}
-
-await Promise.all(['arabic_moyassar','arabic_mokhtasar','arabic_seraj'].map(async id=>{
- try{const r=await fetch('https://quranenc.com/api/v1/translation/aya/'+id+'/2/19',{signal:AbortSignal.timeout(10000)});
- const j=await r.json();console.log('VERSE',id,r.status,r.headers.get('access-control-allow-origin'),Object.keys(j.result||{}),j.result?.translation?.length)}catch{}
-}));

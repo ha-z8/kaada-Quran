@@ -227,3 +227,89 @@ body[data-paper=paper] .quran-page{box-shadow:none}
 #content .resume-art{flex:0 0 clamp(72px,10vw,110px);height:auto;background:none;border:0;transform:rotate(-5deg)}
 #content .resume-art svg{width:100%;height:auto}
 .mushaf-cover{filter:drop-shadow(-4px 7px 5px #14291528)}
+/* Today and the date picker */
+.live-left{display:inline-flex;gap:10px;align-items:center}
+.live-left bdi{font:600 clamp(20px,3vw,28px)/1.35 ui-monospace,monospace;font-variant-numeric:tabular-nums}
+.home-masthead .live-left bdi{color:#ffe6a4}
+.home-masthead .date-chip.chosen-date{display:inline-block;white-space:normal;max-width:100%;color:#fff}
+.home-masthead .prayer-panel .panel-heading:has(.chosen-date){flex-wrap:wrap}
+.week-nav{justify-content:space-between;gap:5px;flex-wrap:wrap}
+.week-nav h2{font-size:19px}
+.week-nav span,.week-nav small,.date-help{font-size:12px;color:var(--muted)}
+.week-row{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:12px 0}
+.week-row .calendar-day{padding:10px 1px;gap:6px;background:var(--bg);color:var(--ink);border-radius:14px;font-size:13px}
+.week-row .calendar-day b{font-size:21px}
+.week-row .calendar-day small{font-size:13px}
+.week-row .calendar-day:hover,.week-row .calendar-day.is-today{border-color:var(--green)}
+.week-row .calendar-day.is-selected{background:var(--green);color:var(--surface)}
+.week-row .calendar-day.is-selected small{color:inherit}
+.date-help{display:block;text-align:center;margin-top:6px}
+.week-nav .btn{min-width:40px;font-size:14px}
+.daily-devotion{text-align:center;display:flex;flex-direction:column;justify-content:space-between;min-width:0}
+.devotion-heading{width:100%;align-items:center}
+.devotion-heading .overline{background:var(--pale);border-radius:20px;padding:4px 10px}
+#dailyDevotion .devotion-text{font-size:clamp(23px,2.5vw,30px);line-height:2.1;margin:14px 0;scrollbar-width:thin}
+.devotion-copy svg{width:19px}
+.devotion-source .devotion-ref{text-decoration:none;color:var(--green);font-size:13px}
+.complex-links a{display:grid;gap:3px;border:1px solid var(--line);background:var(--surface);padding:16px;border-radius:15px}
+.complex-links a:hover{border-color:var(--green)}
+.complex-links strong{color:var(--green);font-size:15px}
+/* A north-up bearing even on a machine with no heading sensor */
+.tool-card.qibla-card{max-width:920px}
+.qibla-view{align-items:center}
+.direction-ring{width:min(100%,310px);aspect-ratio:1;margin:16px auto;position:relative;border:7px solid var(--pale);border-radius:50%;background:radial-gradient(circle closest-side,var(--surface) 91%,transparent 92%),repeating-conic-gradient(var(--green) 0 .6deg,transparent .6deg 5deg)}
+#northDial,#qiblaNeedle{position:absolute;inset:0;border-radius:50%}
+#northDial b{position:absolute;transform:translate(-50%,-50%);font-size:13px}
+#northDial b:nth-child(1){left:50%;top:11%;color:var(--green)}
+#northDial b:nth-child(2){left:88%;top:50%}
+#northDial b:nth-child(3){left:50%;top:89%}
+#northDial b:nth-child(4){left:12%;top:50%}
+#qiblaNeedle i{position:absolute;left:43%;top:16%;width:14%;height:68%;background:linear-gradient(to bottom,var(--green) 50%,var(--line) 50%);clip-path:polygon(50% 0,100% 50%,50% 100%,0 50%)}
+#qiblaNeedle:after{content:'';position:absolute;top:50%;left:50%;width:15px;height:15px;border-radius:50%;background:#bc9351;border:3px solid var(--surface);transform:translate(-50%,-50%)}
+#qiblaResult{font-size:25px;color:var(--green)}
+.qibla-fields,#coords,.qibla-fields label{display:grid;gap:10px;text-align:start;min-width:0}
+.qibla-fields :is(input,select){width:100%;min-width:0}
+.qibla-fields details{padding:14px;border-radius:12px;background:var(--pale)}
+.qibla-fields p{margin:2px 0;font-size:14px;line-height:1.8}
+.qibla-fields p:empty{display:none}
+.qibla-fields summary{cursor:pointer}
+#coords{padding-top:12px}
+/* Reading sessions */
+.book-switch,.session-choices{border:1px solid var(--line);padding:5px;background:var(--surface);border-radius:16px}
+.session-choices{display:flex;gap:3px;margin:12px 0}
+.session-choices button{flex:1;font-size:14px}
+.session-pager{justify-content:space-between;flex-wrap:wrap;text-align:center;margin:15px 0}
+.session-pager small{width:100%}
+.dhikr-card.single-dhikr[hidden]{display:none!important}
+.single-dhikr .dhikr-text{font-size:clamp(23px,3vw,32px);line-height:2.1;text-align:center;margin:20px auto;max-width:36em}
+.single-dhikr .count-button{width:100%;min-height:60px;touch-action:manipulation;font-size:18px}
+.single-dhikr .count-button:active{transform:scale(.985)}
+@media(max-width:800px){
+ .preferences-grid,.qibla-view{grid-template-columns:minmax(0,1fr);gap:0}
+ .complex-links{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+ .complex-links a{padding:13px}
+ .index-head{gap:12px;padding:13px}
+ .index-head .mushaf-cover{width:57px}
+ .index-head h2{font-size:21px}
+ .pref-links button{flex-direction:column;gap:4px;font-size:13px}
+ .week-row{gap:3px}
+ .week-row .calendar-day{font-size:11px;border-radius:10px}
+ .week-row .calendar-day b{font-size:17px}
+ .week-row .calendar-day small{font-size:11px}
+ .paper-choice{font-size:12px}
+ .book-switch button,.session-choices button{font-size:13px}
+}
+@media(max-width:540px){
+ .index-head button{width:100%}
+ .live-left{width:100%;justify-content:space-between;border-top:1px solid #ffffff24;padding-top:5px}
+ .next-prayer-banner>div>bdi{margin-inline-start:auto}
+ .row-choice select{max-width:100%}
+ .week-nav h2{font-size:16px}
+ .week-nav small,.week-nav span,.date-help{font-size:11px}
+ .week-nav .btn{font-size:12px;padding:6px}
+ .plan-inline a{font-size:14px}
+ .plan-inline .plan-line{flex:1 1 150px}
+ .plan-inline button{width:100%}
+ .size-controls{gap:7px}
+ .session-choices button{line-height:1.5}
+}

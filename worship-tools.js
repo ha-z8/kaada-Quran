@@ -50,7 +50,7 @@ const WorshipTools=(()=>{
   if(s&&a){W.state.last={s,a};W.save('last',{s,a})}
  }
  // Approximate city centres are used only for manual direction calculations.
- const cities={'الطائف':[21.27,40.42],'الرياض':[24.7136,46.6753],'مكة المكرمة':[21.39,39.86],'المدينة المنورة':[24.47,39.61],'جدة':[21.54,39.17],'الدمام':[26.42,50.09],'أبها':[18.22,42.5],'تبوك':[28.38,36.57],'الحريق':[23.63,46.51],'بريدة':[26.36,43.97],'حائل':[27.52,41.69],'جازان':[16.89,42.55],'نجران':[17.49,44.13],'سكاكا':[29.97,40.21],'عرعر':[30.98,41.04],'الخرج':[24.15,47.31],'الأحساء':[25.38,49.59],'الخبر':[26.28,50.21],'القطيف':[26.52,50.01],'ينبع':[24.09,38.06],'الجبيل':[27.01,49.66],'الباحة':[20.01,41.47],'القريات':[31.33,37.34],'حفر الباطن':[28.43,45.96]};
+ const cities={'الطائف':[21.2703,40.4158],'الرياض':[24.7136,46.6753],'مكة المكرمة':[21.39,39.86],'المدينة المنورة':[24.5247,39.5692],'جدة':[21.5433,39.1728],'الدمام':[26.4207,50.0888],'أبها':[18.22,42.5],'تبوك':[28.38,36.57],'الحريق':[23.63,46.51],'بريدة':[26.36,43.97],'حائل':[27.52,41.69],'جازان':[16.89,42.55],'نجران':[17.49,44.13],'سكاكا':[29.97,40.21],'عرعر':[30.98,41.04],'الخرج':[24.15,47.31],'الأحساء':[25.38,49.59],'الخبر':[26.28,50.21],'القطيف':[26.52,50.01],'ينبع':[24.09,38.06],'الجبيل':[27.01,49.66],'الباحة':[20.01,41.47],'القريات':[31.33,37.34],'حفر الباطن':[28.43,45.96]};
  function bearing(lat,lon){const r=Math.PI/180,p=lat*r,k=21.422487*r,d=(39.826206-lon)*r;return (Math.atan2(Math.sin(d),Math.cos(p)*Math.tan(k)-Math.sin(p)*Math.cos(d))/r+360)%360}
  async function locate(){
   if(!window.isSecureContext||!navigator.geolocation)throw Error('خدمة الموقع غير متاحة. افتح الموقع باتصال آمن أو اختر مدينتك.');
@@ -71,7 +71,7 @@ const WorshipTools=(()=>{
    '<div class="qibla-view"><div><div class="direction-ring" aria-hidden="true"><div id="northDial"><b>شمال</b><b>شرق</b><b>جنوب</b><b>غرب</b><div id="qiblaNeedle"><i></i></div></div></div><h3 id="qiblaResult"></h3><p id="placeName"></p></div>'+
    '<div class="qibla-fields"><label>المدينة<select id="qiblaCity"><option value="">اختر المدينة</option>'+Object.keys(cities).map(c=>'<option>'+c+'</option>').join('')+'</select></label>'+
    '<button class="btn primary" id="qiblaGPS">'+uiIcon('location')+' تحديد موقعي</button><p class="muted" id="qiblaStatus" role="status"></p>'+
-   '<details><summary>إدخال إحداثيات مكان آخر</summary><form id="coords"><label>خط العرض<input class="input" name="lat" type="number" required min="-90" max="90" step="any"></label><label>خط الطول<input class="input" type="number" name="lon" required min="-180" max="180" step="any"></label><button class="btn">حساب الاتجاه</button></form></details>'+
+   '<details><summary>إدخال إحداثيات مكان آخر</summary><form id="coords"><label>خط العرض<input class="input" name="lat" id="qiblaLat" type="number" required min="-90" max="90" step="any"></label><label>خط الطول<input class="input" type="number" name="lon" required min="-180" max="180" step="any"></label><button id="qiblaManual" class="btn">حساب الاتجاه</button></form></details>'+
    '<p class="muted">على الكمبيوتر، وجّه أعلى الرسم نحو الشمال الجغرافي بمساعدة خريطة، واتبع السهم. الزاوية مع عقارب الساعة. داخل مكة استخدم إحداثيات مكانك.</p>'+
    '<button id="liveNorth" class="btn">'+uiIcon('qibla')+' بوصلة الجهاز</button><p id="headingInfo" class="muted" role="status"></p></div></div></section>';
   const city=document.getElementById('qiblaCity'),status=document.getElementById('qiblaStatus'),needle=document.getElementById('qiblaNeedle'),dial=document.getElementById('northDial'),info=document.getElementById('headingInfo'),live=document.getElementById('liveNorth'),gps=document.getElementById('qiblaGPS');
@@ -85,7 +85,7 @@ const WorshipTools=(()=>{
    document.getElementById('placeName').textContent=label;
    document.querySelector('#coords [name=lat]').value=lat;document.querySelector('#coords [name=lon]').value=lon;
   }
-  city.onchange=()=>{if(cities[city.value])show(...cities[city.value],city.value+' · اتجاه تقريبي من وسط المدينة')};
+  city.onchange=()=>{if(Object.hasOwn(cities,city.value))show(...cities[city.value],city.value+' · اتجاه تقريبي من وسط المدينة')};
   if(Number.isFinite(p.lat)&&Number.isFinite(p.lon))show(p.lat,p.lon,'الموقع المحفوظ للمواقيت');
   else if(Object.hasOwn(cities,p.city)){city.value=p.city;city.onchange()}
   else{needle.hidden=true;status.textContent='اختر مدينة أو حدّد موقعك لحساب القبلة.'}
